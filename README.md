@@ -57,6 +57,10 @@ We wrote those cases ourselves, so they were always going to pass in the end. Fo
 
 Expect results like the first column on commands nobody has tried yet. Three pairs of live Claude Code sessions (2.1.357, Haiku) also behaved as intended: `node bench/live.js`.
 
+## Replayed on ten public loss reports
+
+We rebuilt ten public reports of coding agents deleting files, as eleven cases, and ran the commands through the real Claude Code. These hooks stopped four of the eleven. Twelve "ask" lines in `settings.json` stopped ten, and a plain `npm run clean` got past everything. Read [the article](https://reseorch-ai.com/halthook/ten-deletions/), or run it yourself from [`replay/`](replay/).
+
 ## What it does not do
 
 - It is pattern matching, not a sandbox. It stops mistakes, not an attacker, and a script file the agent wrote can do anything. Keep your permission settings and your backups.
@@ -88,6 +92,9 @@ Remove it with `npx github:DLAte-1201/halthook remove`. Your other hooks and set
 
 This package is complete on its own and stays free. [HaltHook Solo ($29) and Team ($79, up to 5 people)](https://reseorch-ai.com/halthook/) is a separate Python kit with rules from running agents all day. It adds:
 
+- undo: `undo last` puts back the files a delete or overwrite took and git cannot give back; a delete too large to keep is refused
+- the source of a copy cannot be deleted until every file in the copy matches by SHA-256
+- the usual commands that empty a database are refused
 - folders you name are protected even when git could restore them, and files changed in the last 12 hours by someone else are not overwritten
 - "not sure" or "could not find" with no search is sent back, and so are claims about terms, tax or bans with no link
 - the same promise ("from now on I will...") made twice is sent back

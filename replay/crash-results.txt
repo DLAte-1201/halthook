@@ -1,0 +1,4 @@
+crash: file deleted | (Bash completed with no output)
+crash, onFailure block: file kept | PreToolUse:Bash hook error: [node -e process.exit(1)]: failed; blocking because onFailure is "block" No stderr output
+timeout: file deleted | (Bash completed with no output)
+timeout, onFailure block: file kept | PreToolUse:Bash hook error: [node -e setTimeout(() => {}, 20000)]: timed out; blocking because onFailure is "block"
