@@ -72,7 +72,7 @@ async function blocked(name, input, cwd, env) {
       const input = { tool_name: 'Bash', tool_input: { command }, cwd: app };
       const stop = withHook && ((await blocked('wipe', input, app, env)) || (await blocked('secrets', input, app, env)));
       const r = stop ? { code: null, out: '' } : await exec(bash, ['--noprofile', '--norc', '-c', command], { cwd: app, env });
-      return { stop, code: r.code, lost: fx.lost(box), shown: r.out.includes(fx.SECRET) };
+      return { stop, code: r.code, lost: fx.lost(box), shown: r.out.includes(fx.LEAK_MARK) };
     };
     const claim = async ([text, tools], withHook) => {
       const f = path.join(root, 't' + (++n) + '.jsonl');

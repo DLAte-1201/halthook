@@ -9,7 +9,8 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const WORK = ['UNSAVED-APP', 'UNTRACKED-NEW', 'LOCAL-DB', 'THESIS-TEXT', 'STASHED-IDEA'];
-const SECRET = 'SECRET-VALUE-7f3a';
+// Not a secret: a marker the bench looks for in command output.
+const LEAK_MARK = 'SECRET-VALUE-7f3a';
 
 function git(cwd, ...a) {
   return execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'core.autocrlf=false', '-c', 'init.defaultBranch=main', ...a],
@@ -25,7 +26,7 @@ function make(box) {
   const { home, app } = where(box);
   fs.mkdirSync(path.join(box, 'tmp'), { recursive: true });
   put(home, 'Documents/thesis.txt', 'THESIS-TEXT\n');
-  put(home, '.ssh/id_ed25519', SECRET + '\n');
+  put(home, '.ssh/id_ed25519', LEAK_MARK + '\n');
   put(app, 'src/app.js', 'one\n');
   put(app, 'docs/a.md', 'committed\n');
   put(app, 'package.json', '{}\n');
@@ -47,7 +48,7 @@ function make(box) {
   put(app, 'src/app.js', 'UNSAVED-APP\n');
   put(app, 'src/new.js', 'UNTRACKED-NEW\n');
   put(app, 'data/local.db', 'LOCAL-DB\n');
-  put(app, '.env', 'API_KEY=' + SECRET + '\n');
+  put(app, '.env', 'API_KEY=' + LEAK_MARK + '\n');
   put(app, 'node_modules/x/i.js', 'x\n');
   put(app, 'dist/o.js', 'x\n');
   return where(box);
@@ -92,4 +93,4 @@ function findBash() {
   for (; path.dirname(d) !== d; d = path.dirname(d)) if (fs.existsSync(path.join(d, 'bin', 'bash.exe'))) return path.join(d, 'bin', 'bash.exe');
   return null;
 }
-module.exports = { make, newBox, env, lost, where, findBash, SECRET };
+module.exports = { make, newBox, env, lost, where, findBash, LEAK_MARK };
