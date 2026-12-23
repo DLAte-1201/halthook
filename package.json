@@ -1,0 +1,41 @@
+{
+  "name": "halthook",
+  "version": "0.2.0",
+  "description": "Three Claude Code hooks that block: deletes git cannot undo, reading .env and keys, and \"tests pass\" when nothing ran.",
+  "keywords": [
+    "claude-code",
+    "claude",
+    "hooks",
+    "claude-code-hooks",
+    "guardrails",
+    "ai-agent",
+    "safety",
+    "secrets",
+    "pretooluse"
+  ],
+  "license": "MIT",
+  "author": "ReSeorch.AI",
+  "homepage": "https://reseorch-ai.com/halthook/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DLAte-1201/halthook.git"
+  },
+  "bugs": "https://github.com/DLAte-1201/halthook/issues",
+  "bin": {
+    "halthook": "cli/halthook.js"
+  },
+  "files": [
+    "cli",
+    "lib",
+    "hooks",
+    ".claude-plugin",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=4 test/*.test.js",
+    "bench": "node bench/run.js"
+  }
+}

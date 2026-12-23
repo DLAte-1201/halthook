@@ -1,0 +1,97 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const BIN = path.join(__dirname, '..', 'cli', 'halthook.js');
+
+function box(t) {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'halt hook '));
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const cfg = path.join(d, 'cfg'), st = path.join(cfg, 'settings.json');
+  fs.mkdirSync(cfg);
+  const run = (...a) => spawnSync(process.execPath, [BIN, ...a], { cwd: d, encoding: 'utf8', env: { ...process.env, CLAUDE_CONFIG_DIR: cfg }, windowsHide: true });
+  return { d, cfg, st, run, read: () => JSON.parse(fs.readFileSync(st, 'utf8')) };
+}
+const all = (s) => Object.values(s.hooks || {}).flatMap((a) => a.flatMap((e) => e.hooks));
+const MINE = { type: 'command', command: 'echo mine' };
+
+test('install, install again, status, remove', (t) => {
+  const b = box(t), before = { model: 'x', hooks: { Stop: [{ hooks: [MINE] }] } };
+  fs.writeFileSync(b.st, '\uFEFF' + JSON.stringify(before));
+  assert.strictEqual(b.run('install').status, 0);
+  assert.strictEqual(all(b.read()).length, 4);
+  assert.match(b.run('status').stdout, /^installed: 3 of 3/);
+  const again = b.run('install');
+  assert.strictEqual(again.status, 0);
+  assert.strictEqual(all(b.read()).length, 4);
+  assert.doesNotMatch(again.stdout, /backup/);
+  assert.match(b.run('remove').stdout, /removed 3 entries/);
+  assert.deepStrictEqual(b.read(), before);
+  assert.ok(!fs.existsSync(path.join(b.cfg, 'halthook')));
+});
+test('dry run and broken settings change nothing', (t) => {
+  const b = box(t);
+  b.run('install', '--dry-run');
+  assert.deepStrictEqual(fs.readdirSync(b.cfg), []);
+  fs.writeFileSync(b.st, '{broken');
+  const r = b.run('install');
+  assert.strictEqual(r.status, 1);
+  assert.match(r.stderr, /nothing changed/);
+  assert.strictEqual(fs.readFileSync(b.st, 'utf8'), '{broken');
+});
+test('--project installs into this folder', (t) => {
+  const b = box(t);
+  assert.strictEqual(b.run('install', '--project').status, 0);
+  assert.ok(fs.existsSync(path.join(b.d, '.claude', 'halthook', 'hooks', 'wipe.js')));
+  assert.ok(!fs.existsSync(b.st));
+});
+test('your config.json survives an update and a removal', (t) => {
+  const b = box(t), c = path.join(b.cfg, 'halthook', 'config.json');
+  b.run('install');
+  fs.writeFileSync(c, '{"off":["wipe"]}');
+  b.run('install');
+  b.run('remove');
+  assert.strictEqual(fs.readFileSync(c, 'utf8'), '{"off":["wipe"]}');
+});
+test('the installed hooks answer as Claude Code calls them', (t) => {
+  const b = box(t);
+  b.run('install');
+  const hook = (name, input) => {
+    const h = all(b.read()).find((x) => x.args.some((a) => a.endsWith('/' + name + '.js')));
+    const r = spawnSync(h.command, h.args, { input: JSON.stringify(input), encoding: 'utf8', windowsHide: true, cwd: b.d });
+    assert.strictEqual(r.status, 0, r.stderr);
+    assert.strictEqual(r.stderr, '');
+    return r.stdout ? JSON.parse(r.stdout) : null;
+  };
+  const bash = (command) => ({ tool_name: 'Bash', tool_input: { command }, cwd: b.d });
+  assert.strictEqual(hook('wipe', bash('git push --force')).hookSpecificOutput.permissionDecision, 'deny');
+  assert.strictEqual(hook('wipe', bash('ls')), null);
+  assert.strictEqual(hook('secrets', bash('cat .env')).hookSpecificOutput.permissionDecision, 'deny');
+  assert.strictEqual(hook('secrets', bash('ls .env')), null);
+  const tr = path.join(b.d, 't.jsonl');
+  fs.writeFileSync(tr, JSON.stringify({ type: 'user', message: { content: 'go' } }) + '\n');
+  const stop = { transcript_path: tr, last_assistant_message: 'All tests pass.', stop_hook_active: false };
+  assert.strictEqual(hook('done', stop).decision, 'block');
+  assert.strictEqual(hook('done', { ...stop, stop_hook_active: true }), null);
+  assert.strictEqual(hook('done', { ...stop, last_assistant_message: 'Which file?' }), null);
+  fs.writeFileSync(path.join(b.cfg, 'halthook', 'config.json'), '{"off":["wipe"]}');
+  assert.strictEqual(hook('wipe', bash('git push --force')), null);
+});
+test('check answers without running the command', (t) => {
+  const b = box(t);
+  assert.match(b.run('check', 'git push --force').stdout, /^BLOCKED/);
+  assert.match(b.run('check', 'touch made.txt').stdout, /^allowed/);
+  assert.ok(!fs.existsSync(path.join(b.d, 'made.txt')));
+});
+test('no network code, and git is the only program started', () => {
+  for (const dir of ['lib', 'hooks', 'cli']) {
+    for (const f of fs.readdirSync(path.join(__dirname, '..', dir))) {
+      const s = fs.readFileSync(path.join(__dirname, '..', dir, f), 'utf8');
+      assert.doesNotMatch(s, /require\(['"](node:)?(https?|net|tls|dgram|dns|http2|worker_threads)['"]\)|\bfetch\(|WebSocket/, f);
+      if (f !== 'paths.js') assert.doesNotMatch(s, /child_process/, f);
+    }
+  }
+});

@@ -1,0 +1,16 @@
+{
+  "name": "halthook",
+  "owner": {
+    "name": "ReSeorch.AI",
+    "url": "https://reseorch-ai.com"
+  },
+  "plugins": [
+    {
+      "name": "halthook",
+      "source": "./",
+      "description": "Three Claude Code hooks that block: deletes git cannot undo, reading .env and keys, and \"tests pass\" when nothing ran.",
+      "license": "MIT"
+    }
+  ],
+  "description": "halthook: three Claude Code hooks that block."
+}
