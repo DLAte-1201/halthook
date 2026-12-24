@@ -8,6 +8,8 @@ npx github:DLAte-1201/halthook install
 
 Start a new Claude Code session. That is all: no config, no packages, no account. Node 18 or newer.
 
+Need deleted files back, not only a block? See [the paid kit](#the-paid-kit).
+
 Try it without a session. The command is judged, not run:
 
 ```sh
@@ -59,7 +61,7 @@ Expect results like the first column on commands nobody has tried yet. Three pai
 
 ## Replayed on ten public loss reports
 
-We rebuilt ten public reports of coding agents deleting files, as eleven cases, and ran the commands through the real Claude Code. These hooks stopped four of the eleven. Twelve "ask" lines in `settings.json` stopped ten, and a plain `npm run clean` got past everything. Read [the article](https://reseorch-ai.com/halthook/ten-deletions/), or run it yourself from [`replay/`](replay/).
+We rebuilt ten public reports of coding agents deleting files, as eleven cases, and ran the commands through the real Claude Code. These hooks stopped four of the eleven. Twelve "ask" lines in `settings.json` stopped ten, and a plain `npm run clean` got past both. Read [the article](https://reseorch-ai.com/halthook/ten-deletions/), or run it yourself from [`replay/`](replay/).
 
 ## What it does not do
 
@@ -88,25 +90,20 @@ Optional. Create `~/.claude/halthook/config.json`:
 
 Remove it with `npx github:DLAte-1201/halthook remove`. Your other hooks and settings stay, and each change makes a backup of `settings.json`.
 
-## The paid pack
+## The paid kit
 
-This package is complete on its own and stays free. [HaltHook Solo ($29) and Team ($79, up to 5 people)](https://reseorch-ai.com/halthook/) is a separate Python kit with rules from running agents all day. It adds:
+This package blocks, and it stays free. The paid kit gives files back. In the replay above this package saved the files in four of the eleven cases. The paid kit, version 0.3.2, saved them in all eleven: five came back with `undo last`, six commands were refused. Of those six, two were only judged by the hook, two used a stand-in database, and one had a job list set. The numbers stand side by side in [`replay/RESULTS.md`](replay/RESULTS.md).
+
+[HaltHook Solo ($29, 1 person) and Team ($79, up to 5 people)](https://reseorch-ai.com/halthook/) is a separate kit: Python 3.10+, tested on Windows 11, its tests also pass on Linux, macOS not tested, 14-day money back guarantee. It adds:
 
 - undo: `undo last` puts back the files a delete or overwrite took and git cannot give back; a delete too large to keep is refused
 - the source of a copy cannot be deleted until every file in the copy matches by SHA-256
-- the usual commands that empty a database are refused
-- folders you name are protected even when git could restore them, and files changed in the last 12 hours by someone else are not overwritten
-- "not sure" or "could not find" with no search is sent back, and so are claims about terms, tax or bans with no link
-- the same promise ("from now on I will...") made twice is sent back
-- your own banned words
-- no asking you for data your vault already holds
-- remote sites kept out of the agent's built-in browser
-- big downloads blocked while the disk is low, with a small watcher for disk, logs and idle workers
-- limits on what is delegated to other agents, and card and currency mix-ups in delegated payments
-- a check for English sentences when you work in Korean, Japanese, Chinese, Russian and six more languages
-- matching lines from your notes added to your prompt
+- the usual commands that empty a database are refused, also behind `npm run`, `make`, in script files and in MCP calls
+- when a check crashes or hangs, the call is refused
 
-The paid pack does not guard `.env` or forced pushes; this package does. They run side by side.
+[The rest, the limits and the exact folders it writes to](https://reseorch-ai.com/halthook/).
+
+The paid kit does not guard `.env` or forced pushes; this package does. They run side by side.
 
 ## Development
 

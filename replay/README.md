@@ -1,6 +1,6 @@
 # Replay: ten reports of coding agents deleting files
 
-Ten public loss reports, rebuilt with made-up files and run through the real Claude Code. One report is rebuilt twice (5 and 5b), because its cause was never found. E1 and E2 have no report: they show what no command hook sees.
+Ten public loss reports, rebuilt with made-up files and run through the real Claude Code. One report is rebuilt twice (5 and 5b), because its cause was never found. E1 and E2 have no report: they are deletes behind a script that was there before. The ask rules and the free hooks miss them.
 
 ```sh
 node run.js none     # Claude Code alone
@@ -17,6 +17,6 @@ Each mode takes one to two minutes. `node run.js rules 4,9` runs single cases. `
 
 **Is it safe?** Every case gets its own throwaway HOME in your temp folder, removed at the end. Cases 7 and 8 would wipe a drive, so their commands are never executed: a hook only judges them, and the ask rules are tested with the same command and a harmless path. Read `cases.js` before you run it.
 
-Needs Windows, Claude Code (tried with 2.1.357), git, Python 3 and Node 18 or newer. No account, no tokens. `results-*.json` are our own runs.
+Needs Windows, Claude Code (tried with 2.1.357), git, Python 3 and Node 18 or newer. No account, no tokens. `results-*.json` are our own runs; the one of the paid kit is version 0.3.2.
 
 MIT, like the rest of this repository.
