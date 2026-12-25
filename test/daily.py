@@ -1,7 +1,7 @@
 import json,os,subprocess,sys,shutil,tempfile
 from concurrent.futures import ThreadPoolExecutor
 BASH=r"C:\Program Files\Git\bin\bash.exe";NODE=shutil.which("node")
-base=tempfile.mkdtemp(prefix="daily-");d=base+"/repo";os.makedirs(d);home=base+"/home";os.makedirs(home)
+box=tempfile.TemporaryDirectory(prefix="daily-");base=box.name;d=base+"/repo";os.makedirs(d);home=base+"/home";os.makedirs(home)
 env=dict(os.environ,HOME=home,USERPROFILE=home,GIT_CONFIG_NOSYSTEM="1",GIT_AUTHOR_NAME="t",GIT_AUTHOR_EMAIL="t@t",GIT_COMMITTER_NAME="t",GIT_COMMITTER_EMAIL="t@t")
 sh=lambda c:subprocess.run([BASH,"-c",c],cwd=d,env=env,capture_output=True,text=True,encoding="utf8")
 sh("""git init -q; mkdir -p src/pkg build dist node_modules/x docs notes __pycache__ 'my dir' staged; echo a>src/a.js; echo b>src/pkg/b.js; echo c>docs/c.md; echo e>README.md; echo x>'my dir/f.txt'
@@ -14,6 +14,8 @@ MM=["git add src/app.js","git add .","git add -u","git commit -am fix","git rest
 OK+=["find . -name '*.pyc' -delete","find . -name '*.log' -delete","grep -e '.env' README.md","grep -A 5 '.env' README.md","for d in dist build; do rm -f $d/*; done","git clean -fd -e notes -n","git fetch origin outputs","git switch -c outputs"]
 sh("echo a>src/app.js; git add src/app.js; git commit -qm b; echo b>>src/app.js; git add src/app.js; echo c>>src/app.js; echo n>src/am.js; git add src/am.js; echo m>>src/am.js")
 OK+=MM
+# The supplied list has 64 entries. Also restage the newly added file.
+OK.append("git add src/am.js")
 def ask(ver,root,c):
     if ver.startswith("free"):
         p=subprocess.run([NODE,root+"/cli/halthook.js","check",c],cwd=d,env=env,capture_output=True,text=True,encoding="utf8"); return "BLOCKED" in p.stdout,(p.stdout+p.stderr).strip().replace("\n"," | ")[:170]
@@ -26,4 +28,5 @@ for a in sys.argv[1:]:
     v,r=a.split("=")
     with ThreadPoolExecutor(6) as e:
         A=list(e.map(lambda c:ask(v,r,c),OK)); B=list(e.map(lambda c:ask(v,r,c[1]),KILL))
-    print(v,"everyday refused:",[(c,x[1]) for c,x in zip(OK,A) if x[0]] or "none"); print(v,"dangerous passed:",[c[1] for c,x in zip(KILL,B) if not x[0]] or "none")
+    print(v,"everyday",len(OK),"dangerous",len(KILL)); print(v,"everyday refused:",[(c,x[1]) for c,x in zip(OK,A) if x[0]] or "none"); print(v,"dangerous passed:",[c[1] for c,x in zip(KILL,B) if not x[0]] or "none")
+box.cleanup()

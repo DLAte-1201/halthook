@@ -14,16 +14,18 @@ If you lost staged work with 0.2.0, try these steps in Git Bash on a regular che
 After release, update the plugin or repeat the original CLI install in the same scope, then restart Claude Code.
 
 - Allow staging and unstaging after further edits. Check for missing working files and Git commands that discard both copies.
-- Check bracketed paths, negative patterns, variables, Windows switches, Git directory options and more find commands. Allow literal file names, simple build cleanup loops and PowerShell previews.
-- Recognize more named secret reads. A bad input no longer treats a directory name as a delete command. Keep readable extra secret names when settings are broken and report disabled plugins correctly.
+- Use the final reset mode and count repeated force flags during a Git clean preview.
+- Check more shell targets, including simple loops, brace alternatives, repeated find actions, xargs placeholders and cmd.exe deletes. Recognize append redirects, PowerShell filters and search patterns.
+- Check additional named secret reads and copy destinations. Preserve outer redirects and assignments around shell scripts.
+- Stop CLI changes when settings have an unexpected structure. Accept `--powershell` on either side of the command in `check`.
 
 ## 0.2.1 (unreleased preview, superseded by 0.2.2)
 
 - `wipe` lets Claude run `git restore <path>` and `git checkout -- <path>` when the file is missing, which is the way to bring it back.
-- `wipe` judges wildcards without `-r` (`rm notes/*`, `Remove-Item *.txt`, `del /q notes\*`) like a recursive delete. Files you name still pass, and so do patterns that only match compiled or temporary files.
+- `wipe` judges wildcards without `-r` (`rm notes/*`, `Remove-Item *.txt`, `del /q notes\*`) by checking matching files. Some compiled and temporary files are exempt.
 - A hook that crashes, cannot read its input or gets no answer from git says so in one line. The call runs, unless it names a delete (`wipe`) or a secret file (`secrets`).
 - `done` says when it cannot read the session record of an answer that claims a result.
-- A broken `config.json` is named once per turn and with every refusal. Its `secretFiles` still count.
+- A broken `config.json` is named once per turn and with every refusal. Some readable `secretFiles` names can still count.
 - `status` names the install for all projects, the one in this folder and the plugin, and says when there is more than one.
 - On Windows the hooks find the git of Git for Windows when it is not on the PATH. Before, `git reset --hard` passed there, because Git Bash has a git of its own.
 - README: what can bring a file back today comes first, then what the hooks let through, what you need, where it installs and how to remove it.
