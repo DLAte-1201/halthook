@@ -95,3 +95,23 @@ test('no network code, and git is the only program started', () => {
     }
   }
 });
+
+for (const cmd of ['install','remove','status']) {
+  test(cmd+' handles unusual valid settings without a stack trace',t=>{
+    const b=box(t);
+    for (const settings of [null,[],{hooks:'x'},{hooks:{PreToolUse:{}}},{hooks:{Stop:[null,{hooks:[null,{args:42}]}]}}]) {
+      fs.writeFileSync(b.st,JSON.stringify(settings));
+      const r=b.run(cmd);
+      assert.doesNotMatch(r.stderr,/TypeError|at .*halthook\.js/);
+      if (r.status) assert.match(r.stderr,/nothing changed/);
+      assert.deepStrictEqual(b.read(),settings);
+    }
+  });
+}
+test('check accepts --powershell on either side of the command',t=>{
+  const b=box(t), command='Remove-Item -Recurse src';
+  fs.mkdirSync(path.join(b.d,'src'));
+  fs.writeFileSync(path.join(b.d,'src','draft'),'draft');
+  for (const args of [['--powershell',command],[command,'--powershell']])
+    assert.match(b.run('check',...args).stdout,/BLOCKED/);
+});

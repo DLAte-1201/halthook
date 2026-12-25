@@ -26,13 +26,26 @@ const settingsFile = path.join(base, 'settings.json');
 const slash = (p) => p.replace(/\\/g, '/');
 
 function fail(m) { console.error(m); process.exit(1); }
+const record = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+function validSettings(s) {
+  if (!record(s)) return false;
+  if (s.hooks === undefined) return true;
+  if (!record(s.hooks)) return false;
+  const strings = a => Array.isArray(a) && a.every(x => typeof x === 'string');
+  const hook = h => record(h) && (h.args === undefined || strings(h.args));
+  const group = e => record(e) && (e.hooks === undefined || (Array.isArray(e.hooks) && e.hooks.every(hook)));
+  return Object.values(s.hooks).every(events => Array.isArray(events) && events.every(group));
+}
 function load() {
   let t;
   try { t = fs.readFileSync(settingsFile, 'utf8').replace(/^\uFEFF/, ''); } catch (e) {
     if (e.code === 'ENOENT') return {};
     fail('Stopped, nothing changed: cannot read ' + settingsFile + ' (' + e.code + ').');
   }
-  try { return t.trim() ? JSON.parse(t) : {}; } catch (e) { fail('Stopped, nothing changed: ' + settingsFile + ' is not valid JSON (' + e.message + ').'); }
+  let s;
+  try { s = t.trim() ? JSON.parse(t) : {}; } catch (e) { fail('Stopped, nothing changed: ' + settingsFile + ' is not valid JSON (' + e.message + ').'); }
+  if (!validSettings(s)) fail('Stopped, nothing changed. Unexpected hooks or settings in ' + settingsFile);
+  return s;
 }
 function save(s) {
   fs.mkdirSync(base, { recursive: true });
@@ -109,6 +122,11 @@ function status() {
   const enabled = {};
   for (const [dir, scope] of places) {
     const f = path.join(dir, 'settings.json'), to = path.join(dir, 'halthook'), s = read(f);
+    if (!validSettings(s)) {
+      console.error('Stopped, nothing changed. Unexpected hooks or settings in ' + f);
+      process.exitCode = 1;
+      continue;
+    }
     const n = count(s, to), files = fs.existsSync(path.join(to, 'hooks', 'wipe.js'));
     Object.assign(enabled, s.enabledPlugins);
     if (!n && !files) continue;
@@ -131,7 +149,7 @@ function status() {
   if (ways > 1) console.log('It is installed ' + ways + ' ways, so each hook runs ' + ways + ' times. Keep one.');
 }
 function check() {
-  const command = args[args.indexOf('check') + 1];
+  const command = args.slice(args.indexOf('check') + 1).find(arg => arg !== '--powershell');
   if (!command) fail('Usage: npx github:DLAte-1201/halthook check "<command>"');
   const input = { tool_name: flag('--powershell') ? 'PowerShell' : 'Bash', tool_input: { command }, cwd: process.cwd() };
   const why = require('../lib/wipe').check(input, {}) || require('../lib/secrets').check(input, {});
