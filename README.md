@@ -1,5 +1,7 @@
 # halthook
 
+**Known gap, found on 25 December 2026, in every version so far:** `git rm -rf` on a folder and `git reset --merge` are not blocked, and they delete files you have staged but never committed. Commit before you let Claude Code run them. We are testing the fix.
+
 Free hooks for Claude Code. They stop it before it deletes a folder git cannot give back, reads your `.env`, or says "tests pass" when nothing ran. CLAUDE.md asks the model to behave; a hook stops the tool call.
 
 They work from the moment you install them. They do not bring files back.
@@ -162,6 +164,8 @@ Optional. Create `~/.claude/halthook/config.json`. The names below are examples:
 `off` switches hooks off by name, for example `["done"]`; `rebuildable` adds folder names that may be deleted, `secretFiles` and `notSecret` add and excuse file names. If the file is not valid JSON, a line says so at the end of each turn and with every refusal; until you correct it all three hooks are on, and of your settings only `secretFiles` still counts. The plugin install has no settings file.
 
 ## The paid kit
+
+Sales are paused while we repair undo for staged files.
 
 It cannot bring back what you lost before you installed it. It is for the next time.
 
