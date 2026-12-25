@@ -18,6 +18,41 @@ function box(t) {
 const all = (s) => Object.values(s.hooks || {}).flatMap((a) => a.flatMap((e) => e.hooks));
 const MINE = { type: 'command', command: 'echo mine' };
 
+test('interrupted settings write preserves the original file',t=>{
+  const b=box(t), before='{"model":"x"}';
+  fs.writeFileSync(b.st,before);
+  const preload=path.join(b.d,'interrupt.cjs');
+  fs.writeFileSync(preload,[
+    "const fs=require('fs'), write=fs.writeFileSync;",
+    "fs.writeFileSync=function(file,text,...args){",
+    "  if(typeof text==='string' && text.includes('PreToolUse')) {",
+    "    write(file,'{',...args); throw new Error('interrupted');",
+    "  }",
+    "  return write(file,text,...args);",
+    "};"
+  ].join('\n'));
+  const r=spawnSync(process.execPath,['-r',preload,BIN,'install'],{
+    cwd:b.d,env:{...process.env,CLAUDE_CONFIG_DIR:b.cfg},windowsHide:true
+  });
+  assert.notEqual(r.status,0);
+  assert.equal(fs.readFileSync(b.st,'utf8'),before);
+  assert.deepEqual(fs.readdirSync(b.cfg).filter(f=>!f.includes('.bak-')).sort(),['halthook','settings.json']);
+});
+test('invalid UTF-8 in a settings string is never rewritten',t=>{
+  const b=box(t), raw=Buffer.from('{"model":"\xff"}','latin1');
+  fs.writeFileSync(b.st,raw);
+  assert.equal(b.run('install').status,1);
+  assert.deepEqual(fs.readFileSync(b.st),raw);
+});
+test('status distinguishes installed entries from disableAllHooks',t=>{
+  const b=box(t);
+  fs.writeFileSync(b.st,'{"disableAllHooks":true}');
+  assert.equal(b.run('install').status,0);
+  const r=b.run('status');
+  assert.match(r.stdout,/disableAllHooks/);
+  assert.equal(r.status,1);
+});
+
 test('install, install again, status, remove', (t) => {
   const b = box(t), before = { model: 'x', hooks: { Stop: [{ hooks: [MINE] }] } };
   fs.writeFileSync(b.st, '\uFEFF' + JSON.stringify(before));
