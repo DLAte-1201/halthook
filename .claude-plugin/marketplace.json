@@ -8,7 +8,7 @@
     {
       "name": "halthook",
       "source": "./",
-      "description": "Three Claude Code hooks that block: deletes git cannot undo, reading .env and keys, and \"tests pass\" when nothing ran.",
+      "description": "Three Claude Code hooks that block: folder deletes git cannot undo, reading .env and keys, and \"tests pass\" when nothing ran.",
       "license": "MIT"
     }
   ],

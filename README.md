@@ -1,31 +1,104 @@
 # halthook
 
-Three Claude Code hooks that block. CLAUDE.md asks the model to behave; a hook stops the tool call.
+Free hooks for Claude Code. They stop it before it deletes a folder git cannot give back, reads your `.env`, or says "tests pass" when nothing ran. CLAUDE.md asks the model to behave; a hook stops the tool call.
+
+They work from the moment you install them. They do not bring files back.
+
+## Just lost a file?
+
+halthook cannot bring it back, and our paid kit cannot either: both only act on deletes that happen after you install them. These three can, and they are free. Try them in this order.
+
+**1. `/rewind` in Claude Code**, if Claude wrote or edited the file earlier in the same conversation. Type `/rewind`, select the prompt that led to the delete, then choose "Restore code". This also works when a shell command such as `rm` deleted the file. If you closed the session, open it again with `claude --resume` first; the copies are kept for about 30 days.
+
+- It does not help with a file that Claude only read, or that only shell commands touched. If "Restore code" is not offered for that prompt, Claude Code has no copy.
+- It does not help when Claude made the file and deleted it within the same prompt.
+- It sets every file Claude edited back to that prompt. Copy newer work somewhere else first.
+- In the VS Code extension: hover over your message, click the rewind button, then "Rewind code to here". ([docs](https://code.claude.com/docs/en/checkpointing))
+
+**2. `git restore path/to/file`** in your own terminal, if the file was ever committed or added with `git add`.
+
+- You get the last added or committed version. Edits after that are gone, and a file git never knew is not there.
+- If git says it does not know the path, the delete may be staged: `git restore --staged --worktree path/to/file`. If the delete is already in the last commit: `git restore --source=HEAD~1 path/to/file`. ([docs](https://git-scm.com/docs/git-restore))
+
+**3. Your editor's own history**, if you had the file open there.
+
+- VS Code: open the Command Palette and run "Local History: Find Entry to Restore". It has a copy for each time you saved the file in VS Code, by default 50 per file and only for files up to 256 KB. ([docs](https://code.visualstudio.com/docs/editing/userinterface))
+- JetBrains IDEs: right-click the folder that held the file, Local History, Show History, select a revision with the file in it, right-click the file, Revert Selection. By default it goes back 5 working days, and installing a new version of the IDE clears it. ([docs](https://www.jetbrains.com/help/idea/local-history.html))
+
+If none of them has it, only a backup does. `rm` and `Remove-Item` do not use the recycle bin.
+
+## Stop the next one
+
+You need Node 18 or newer and git. Claude Code runs without them, so check first:
+
+```sh
+node --version
+git --version
+```
+
+Then:
 
 ```sh
 npx github:DLAte-1201/halthook install
 ```
 
-Start a new Claude Code session. That is all: no config, no packages, no account. Node 18 or newer.
+npx asks before it downloads; answer `y`. Then start a new Claude Code session. No config, no account.
 
-Need deleted files back, not only a block? See [the paid kit](#the-paid-kit).
+This works in **every project** of your user account: it copies the hooks to `~/.claude/halthook` and adds three entries to `~/.claude/settings.json`, after saving a dated copy of that file next to it.
 
-Try it without a session. The command is judged, not run:
+For **one project only**, run this in the project folder. It writes to `.claude` there. The entries hold full paths of your computer, so do not commit them:
 
 ```sh
-npx github:DLAte-1201/halthook check "git push --force"
-# BLOCKED  halthook wipe: a forced push can delete other people's commits on the server. Use --force-with-lease. ...
+npx github:DLAte-1201/halthook install --project
 ```
 
-Or install it as a plugin, inside Claude Code: `/plugin marketplace add DLAte-1201/halthook`, then `/plugin install halthook@halthook`. Use one way, not both.
+To **take it out again** (add `--project` if you used it):
 
-## What it blocks
+```sh
+npx github:DLAte-1201/halthook remove
+```
+
+Your other hooks and settings stay. The dated copies of `settings.json` stay too, and your `config.json` if you made one.
+
+`npx github:DLAte-1201/halthook status` says whether the entries are in your settings. It does not run a hook. Inside a session, `/hooks` lists the hooks that are set.
+
+Or install it as a plugin, inside Claude Code: `/plugin marketplace add DLAte-1201/halthook`, then `/plugin install halthook@halthook`. Use one way, not both. The plugin needs Node and git too. `status` and `remove` do not see it: use `claude plugin list` and `claude plugin uninstall halthook@halthook`.
+
+## What it stops, and what it does not
+
+**A plain `rm notes.txt` passes.** So does `rm notes/*`: without `-r`, `wipe` only protects `.env` and key files that git does not have. Also not stopped:
+
+- `find -name ... -exec rm`, and one file written or moved over another
+- deletes made inside a script or program: `python clean.py`, `npm run clean`, `shutil.rmtree`
+- a folder with a build or cache name (`node_modules`, `dist`, `build`, `out`, `target`, `coverage`, `tmp`, `temp`, `venv` and more), even if you made the files in it by hand
+- commands that empty a database
+
+To be asked before each plain delete, add this to `~/.claude/settings.json`. It is part of Claude Code and needs no halthook:
+
+```json
+{ "permissions": { "ask": ["Bash(rm *)", "PowerShell(Remove-Item *)"] } }
+```
+
+What it does stop:
 
 | Hook | Blocks | Lets through |
 |---|---|---|
-| `wipe` | `rm -r`, `Remove-Item -Recurse`, `find -delete`, `git reset --hard`, `git clean -f`, `git checkout -- .`, `git stash drop` when they would destroy work git cannot restore; anything aimed at your home folder, the project itself, `.git` or a path outside the project; `git push --force`; losing an untracked `.env` | deleting `node_modules`, `dist` and other build output; deleting a folder that is fully committed; `git reset --hard` with nothing to lose; `--force-with-lease` |
+| `wipe` | `rm -r`, `Remove-Item -Recurse` and `find -delete` on a folder with files git cannot give back, on your home folder, the project itself, `.git` or a path outside the project; `git reset --hard`, `git clean -f`, `git checkout -- .` and `git stash drop` when they would throw away work; `git push --force`; losing a `.env` that git does not have | a folder that is fully committed; build and cache folders; `git reset --hard` with nothing to lose; `--force-with-lease` |
 | `secrets` | reading `.env`, private keys, `~/.aws/credentials` and similar with the Read tool, Grep or a shell command; `git add .env`; copying `.env` to a plain name | `.env.example`, `source .env`, `--env-file .env`, `test -f .env`, listing only the variable names |
 | `done` | ending a turn on "tests pass" when no command ran, or when code changed after the last run; "fixed" or "deployed" when no tool ran in the turn | the same words with a run or an edit behind them; "I have not tested it" |
+
+Try it without a session, in a folder that is not in git. The command is judged, not run:
+
+```sh
+mkdir notes
+echo draft > notes/a.txt
+npx github:DLAte-1201/halthook check "rm -rf notes"
+# BLOCKED  halthook wipe: ".../notes" is not in a git repository, so it cannot be restored. Copy it elsewhere first. ...
+npx github:DLAte-1201/halthook check "rm notes/a.txt"
+# allowed
+```
+
+`allowed` is also the answer when there is nothing at that path.
 
 `wipe` asks git before it answers, so the message names what you would lose:
 
@@ -33,7 +106,16 @@ Or install it as a plugin, inside Claude Code: `/plugin marketplace add DLAte-12
 halthook wipe: "/work/app/src" holds 2 items (src/app.js, src/new.js) that git cannot restore. Commit or copy that first.
 ```
 
-It reads through `sudo`, `bash -c`, `&&` chains, `cd`, variables, `$(...)`, `xargs` and heredocs, and it leaves commit messages and quoted text alone.
+It reads through `sudo`, `bash -c`, `&&` chains, `cd`, variables, `$(...)`, `xargs` and heredocs, and it leaves commit messages and quoted text alone. It is careful with `git restore` too: it refuses Claude that command on a file you just lost, so type it yourself.
+
+More limits:
+
+- It is pattern matching, not a sandbox. It stops mistakes, not an attacker. Keep your permission settings and your backups.
+- `done` reads English only. It checks that something ran, not that it succeeded.
+- If Node cannot start or a hook crashes or times out, the command runs. Claude Code shows a "hook failed" notice.
+- Tested on Windows 11 with Git Bash. macOS and Linux: not tested yet; reports are welcome.
+
+No network calls and no telemetry. The only program the hooks start is `git`, to ask what is saved.
 
 ## Measured
 
@@ -63,47 +145,50 @@ Expect results like the first column on commands nobody has tried yet. Three pai
 
 We rebuilt ten public reports of coding agents deleting files, as eleven cases, and ran the commands through the real Claude Code. These hooks stopped four of the eleven. Twelve "ask" lines in `settings.json` stopped ten, and a plain `npm run clean` got past both. Read [the article](https://reseorch-ai.com/halthook/ten-deletions/), or run it yourself from [`replay/`](replay/).
 
-## What it does not do
-
-- It is pattern matching, not a sandbox. It stops mistakes, not an attacker, and a script file the agent wrote can do anything. Keep your permission settings and your backups.
-- It lets `rm file` pass for a single file, `find -name ... -exec rm`, and deletes made from inside a program such as Python's `shutil.rmtree`.
-- `done` reads English only. It checks that something ran, not that it succeeded.
-- If Node cannot start or a hook crashes or times out, Claude Code goes on without it. `npx github:DLAte-1201/halthook status` checks the install.
-- Tested on Windows 11 with Git Bash. macOS and Linux: not tested yet; reports are welcome.
-
-No network calls and no telemetry. The only program the hooks start is `git`, to ask what is saved.
-
 ## Settings
 
-Optional. Create `~/.claude/halthook/config.json`:
+Optional. Create `~/.claude/halthook/config.json`. The names below are examples:
 
 ```json
 {
-  "off": ["done"],
+  "off": [],
   "rebuildable": ["generated"],
   "secretFiles": ["prod.conf"],
   "notSecret": [".env.test"]
 }
 ```
 
-`off` switches hooks off, `rebuildable` adds folder names that may be deleted, `secretFiles` and `notSecret` add and excuse file names. The plugin install has no settings file.
-
-Remove it with `npx github:DLAte-1201/halthook remove`. Your other hooks and settings stay, and each change makes a backup of `settings.json`.
+`off` switches hooks off by name, for example `["done"]`; `rebuildable` adds folder names that may be deleted, `secretFiles` and `notSecret` add and excuse file names. A file that is not valid JSON is ignored without a message. The plugin install has no settings file.
 
 ## The paid kit
 
-This package blocks, and it stays free. The paid kit gives files back. In the replay above this package saved the files in four of the eleven cases. The paid kit, version 0.3.2, saved them in all eleven: five came back with `undo last`, six commands were refused. Of those six, two were only judged by the hook, two used a stand-in database, and one had a job list set. The numbers stand side by side in [`replay/RESULTS.md`](replay/RESULTS.md).
+It cannot bring back what you lost before you installed it. It is for the next time.
 
-[HaltHook Solo ($29, 1 person) and Team ($79, up to 5 people)](https://reseorch-ai.com/halthook/) is a separate kit: Python 3.10+, tested on Windows 11, its tests also pass on Linux, macOS not tested, 14-day money back guarantee. It adds:
+This package refuses a command. The paid kit keeps the files first, so that one command, `undo last`, puts them back. That includes what passes here: a plain `rm` of one file, a file that was overwritten, and `npm run clean`.
 
-- undo: `undo last` puts back the files a delete or overwrite took and git cannot give back; a delete too large to keep is refused
+It is for you if Claude Code deletes and edits in projects with files git does not have: drafts, results, ignored folders, edits not committed yet. It is not for you if the two `ask` lines above are enough, if you use another coding agent, or if you need a tool that is tested on a Mac.
+
+What it adds:
+
+- undo for deletes and overwrites, up to 2 GB per command and 5 GB on each drive, for 14 days; a delete too large to keep is refused
 - the source of a copy cannot be deleted until every file in the copy matches by SHA-256
 - the usual commands that empty a database are refused, also behind `npm run`, `make`, in script files and in MCP calls
-- when a check crashes or hangs, the call is refused
+- when a check crashes or hangs, the call is refused (Claude Code 2.1.295 or newer)
 
-[The rest, the limits and the exact folders it writes to](https://reseorch-ai.com/halthook/).
+In the replay above this package saved the files in four of the eleven cases. The paid kit, version 0.3.2, saved them in all eleven: five came back with `undo last`, six commands were refused. Of those six, two were only judged by the hook, two used a stand-in database, and one had a job list set. The numbers stand side by side in [`replay/RESULTS.md`](replay/RESULTS.md).
 
-The paid kit does not guard `.env` or forced pushes; this package does. They run side by side.
+It needs Python 3.10+. Tested on Windows 11; its tests also pass on Linux; macOS is not tested. It does not guard `.env` or forced pushes; this package does. They run side by side.
+
+**Price**
+
+- One person: HaltHook Solo, $29.
+- Two people: one Solo licence each, $58 together. That is less than Team.
+- Three to five people: HaltHook Team, $79 for all of them together.
+- A sixth person needs a Solo licence.
+
+The files are the same in both. Team covers up to 5 people at a time, and a place can pass to someone new. Work you do for clients counts as your own work; the kit itself is not passed on. You pay once, and every later version we put on the Gumroad page is free. 14-day money back guarantee.
+
+[What it does, its limits, the folders it writes to, and where to buy](https://reseorch-ai.com/halthook/).
 
 ## Development
 
