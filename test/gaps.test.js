@@ -53,6 +53,13 @@ test('a wildcard without -r is judged like the folder', () => {
   decide(['Remove-Item notes/*', 'Remove-Item notes\\*.txt -Force', 'del notes\\*', 'rm notes/*', 'Remove-Item notes\\* -Include *.txt', 'cmd /c "del /q notes\\*"', 'ri *\\a.txt'], 'stop', app, 'PowerShell');
   assert.match(ask('rm notes/*'), /"notes\/\*" matches 2 items \(a\.txt, b\.txt\) that git cannot restore/);
 });
+test('log files behind a wildcard pass, what lies beside them stays', () => {
+  const d = path.join(app, 'logs1'); fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'x.log'), 'x');
+  decide(['rm -f logs1/*.log', 'rm logs1/*'], 'pass');
+  fs.writeFileSync(path.join(d, 'today.md'), 'x');
+  decide(['rm logs1/*'], 'stop');
+  fs.rmSync(d, { recursive: true, force: true });
+});
 test('wildcards that lose nothing, and one named file, pass', () => {
   decide(['rm notes/a.txt', 'rm -f notes/a.txt notes/b.txt', 'rm docs/*', 'rm kept/*.txt', 'rm notes/*.log', 'rm nothing/*', 'rm many/*', 'rm dist/*', 'rm -f node_modules/x/*', 'rm src/__pycache__/*.pyc', 'rm src/*.tmp', 'rm -f .git/*.lock', 'rm "$TMPDIR"/x*', 'T=$(mktemp -d); rm $T/*',
     'echo "rm notes/*"', "git commit -m 'rm notes/*'", 'ls notes/*', 'rm "$FILE"'], 'pass');

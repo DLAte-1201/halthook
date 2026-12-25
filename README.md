@@ -73,6 +73,7 @@ Or install it as a plugin, inside Claude Code: `/plugin marketplace add DLAte-12
 - `find -name ... -exec rm`, a list piped into `rm` or `Remove-Item` without `-r`, and one file written or moved over another
 - deletes made inside a script or program: `python clean.py`, `npm run clean`, `shutil.rmtree`
 - a folder with a build or cache name (`node_modules`, `dist`, `build`, `out`, `target`, `coverage`, `tmp`, `temp`, `venv` and more), even if you made the files in it by hand
+- `.log`, `.tmp`, `.swp` and compiled files (`.o`, `.obj`, `.pyc`, `.class`) behind a wildcard, as in `rm -f *.log`
 - commands that empty a database
 
 To be asked before each plain delete, add this to `~/.claude/settings.json`. It is part of Claude Code and needs no halthook:
