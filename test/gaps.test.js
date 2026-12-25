@@ -149,6 +149,7 @@ test('status names every place: all projects, this folder, plugin', (t) => {
   assert.match(run('status'), /^installed: plugin halthook@halthook/);
   fs.writeFileSync(path.join(cfg, 'settings.json'), '{"enabledPlugins":{"halthook@halthook":false}}');
   assert.match(run('status'), /^switched off: plugin/);
+  assert.doesNotMatch(run('status'), /not installed/);
   run('install');
   fs.writeFileSync(path.join(cfg, 'halthook', 'config.json'), '{broken');
   assert.match(run('status'), /installed: 3 of 3 entries in .*\(every project\)\s+halthook: .*config\.json is not valid JSON/);
