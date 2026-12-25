@@ -1,5 +1,7 @@
 # halthook
 
+**Known gap, found on 25 December 2026, in every version so far:** `git rm -rf` on a folder and `git reset --merge` are not blocked, and they delete files you have staged but never committed. Commit before you let Claude Code run them. We are testing the fix.
+
 Three Claude Code hooks that block. CLAUDE.md asks the model to behave; a hook stops the tool call.
 
 ```sh
@@ -8,7 +10,7 @@ npx github:DLAte-1201/halthook install
 
 Start a new Claude Code session. That is all: no config, no packages, no account. Node 18 or newer.
 
-Need deleted files back, not only a block? See [the paid kit](#the-paid-kit).
+Need deleted files back, not only a block? See [the paid kit](#the-paid-kit). It is not on sale right now: we are repairing its undo for staged files.
 
 Try it without a session. The command is judged, not run:
 
