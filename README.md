@@ -109,12 +109,12 @@ npx github:DLAte-1201/halthook check "rm notes/a.txt"
 halthook wipe: "/work/app/src" holds 2 items (src/app.js, src/new.js) that git cannot restore. Commit or copy that first.
 ```
 
-It recognizes common uses of `sudo`, `bash -c`, `&&` chains, `cd`, variables, `$(...)`, `xargs` and heredocs, and it leaves commit messages and quoted text alone. Claude can bring back a missing file from the index with `git restore`. An unstage or `git rm --cached` can also pass when the file on disk still holds the staged version. When the copies differ, save both before replacing either one.
+After you stage a file and edit it again, you can stage it again, commit it or unstage it. This can replace the older snapshot. If the working file is gone, `wipe` checks for a staged copy before an add, commit with paths or `-a`, reset or unstage. Use `git restore path/to/file` to bring the file back from the index. Commands such as `git reset --hard` and `git restore -SW` can discard both copies and are checked separately.
 
 More limits:
 
 - The check sees the disk before the command runs. A script, alias, different index, custom Git settings, nested repository or an earlier step in the same command can change what Git sees. It does not check every low-level Git operation, branch or reflog deletion, or an untracked file in the way of a branch change or hard reset.
-- A file list supplied by another file or through stdin may make the hook check the whole repository. If you changed a file after staging it, even another `git add` or `git commit -a` can replace the staged copy. Save that version first. Aborting or skipping a conflict can discard a staged resolution. Edits to an unresolved file are outside this check until you stage them.
+- A file list supplied by another file or through stdin may make the hook check the whole repository. An abort or skip can lose edits to an unresolved conflict before you stage the resolution.
 - The shell reader handles simple assignments and simple loops over names. It can miss computed variables, shell options, advanced wildcard syntax, complex find expressions and links followed by find. Large or unreadable matches may be refused. The system temporary folder outside the project is exempt.
 - Secret checks look for a file name. A search of a directory, including Grep in content mode, a broad `git add .` or a program that builds a name can still read or stage a secret. Keep secrets outside the project.
 

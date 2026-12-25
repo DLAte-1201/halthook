@@ -36,9 +36,18 @@ function loss(argv, state) {
 }
 for (const cmd of ['reset --har','reset --mer','restore --stag --work draft/a','checkout --for HEAD','rm -rf draft','rm -f draft/a','reset --merge','reset --hard','checkout -qf HEAD','switch -f --detach HEAD','restore -SW draft','restore -S -Ws HEAD draft/a','checkout HEAD draft/a','read-tree --reset -u HEAD']) loss(cmd,'same');
 for (const cmd of ['reset','reset HEAD draft','reset --mixed','restore --staged draft','checkout HEAD draft/a','rm --cached -rf draft','add -u','add -A','update-index --remove draft/a','read-tree HEAD']) loss(cmd,'missing');
-for (const cmd of ['reset','reset --keep','read-tree --empty','update-index --force-remove draft/a','restore -S draft','add draft','add .','update-index draft/a','rm -f draft/a']) {
-  loss(cmd,'different');
-}
+loss('rm -f draft/a','different');
+test('staging and unstaging preserve the newer working files',()=>{
+  git('reset','--hard','HEAD');
+  const fresh = path.join(cwd,'draft/added');
+  put('tracked'); fs.writeFileSync(fresh,'fresh'); git('add','draft');
+  put('changed'); fs.writeFileSync(fresh,'changed');
+  assert.match(git('status','--short'),/MM draft\/a\s+AM draft\/added/);
+  for (const cmd of ['add draft/a','add .','add -A','add -u','commit -am next','commit -nam next','reset','reset draft/a','restore --staged draft/added','reset --keep','read-tree --empty','update-index --force-remove draft/a','update-index draft/a'])
+    assert.equal(ask(cmd),null,cmd);
+  for (const cmd of ['reset --hard','reset --merge','restore -S -W draft','checkout HEAD -- draft','rm -f draft/added'])
+    assert.ok(ask(cmd),cmd);
+});
 test('ordinary unstage, refresh and recovery keep a copy',()=>{
   git('reset','--hard','HEAD'); put('same'); git('add','.');
   for(const cmd of ['reset','reset --soft HEAD','restore -S draft','rm --cached draft/a','checkout -- draft','restore draft','add .','rm -nrf draft','checkout -b topic','switch -c topic','stash push','update-index --refresh'])
@@ -70,8 +79,6 @@ test('only a working copy changes, or remains, on disk',()=>{
     assert.equal(ask(cmd),null,cmd);
   put('different');
   assert.ok(ask('checkout-index -af'));
-  assert.ok(ask('commit -am next'));
-  assert.ok(ask('commit -nam next'));
   assert.ok(ask('restore --source=HEAD draft'));
   git('reset','HEAD');
   assert.equal(ask('reset --merge'),null);

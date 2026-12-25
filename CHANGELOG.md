@@ -2,17 +2,24 @@
 
 ## 0.2.2 (unreleased)
 
-In 0.2.0 and the unpublished 0.2.1 preview, `git rm -rf` and `git reset --merge` could remove a staged file that had never been committed. If the file on disk was missing or different, even unstaging or staging again could lose the only reference to that version. Some wildcard deletes could also remove drafts and ignored files. A secret named in a command could be printed despite the hook.
+In 0.2.0 and the unpublished 0.2.1 preview, `git rm -rf` and `git reset --merge` could remove a staged file that had never been committed.
 
-Commit first or copy both versions somewhere safe. `git show :path/to/file` reads the staged version while it is still there. After 0.2.2 is available, repeat the install in the same place and restart Claude Code. If work is already missing, stop writing to the repository, make a copy including `.git`, and check backups and editor history. A staged file may still exist as an unnamed Git object. Avoid pruning or garbage collection while looking for it. The free hooks cannot undo a loss.
+If you lost staged work with 0.2.0, try these steps in Git Bash on a regular checkout.
 
-- Check the index and working files separately before Git removes or replaces either copy. An ordinary restore of a missing file still passes.
+1. Stop writing to the repository. Avoid `git gc` and `git prune`.
+2. From the project root, copy the entire folder including `.git` to a new sibling directory with `cp -a . ../halthook-recovery`. Run `cd ../halthook-recovery` and work only in the copy.
+3. Run `git fsck --lost-found`. Look for dangling blobs with `ls .git/lost-found/other`. Git may have kept the contents without the original file name.
+4. Inspect a candidate with `git cat-file -p <hash>`, replacing `<hash>` with a listed name. To save it to a new file, use `git cat-file -p <hash> > ../recovered-file`. If nothing matches, check backups and editor history. Recovery is not guaranteed.
+
+After release, update the plugin or repeat the original CLI install in the same scope, then restart Claude Code.
+
+- Allow staging and unstaging after further edits. Check for missing working files and Git commands that discard both copies.
 - Check bracketed paths, negative patterns, variables, Windows switches, Git directory options and more find commands. Allow literal file names, simple build cleanup loops and PowerShell previews.
 - Recognize more named secret reads. A bad input no longer treats a directory name as a delete command. Keep readable extra secret names when settings are broken and report disabled plugins correctly.
 
 ## 0.2.1 (unreleased preview, superseded by 0.2.2)
 
-- `wipe` lets Claude run `git restore <path>` and `git checkout -- <path>` when the file is missing, which is the way to bring it back. Edits, and a staged version the command would replace, are still protected.
+- `wipe` lets Claude run `git restore <path>` and `git checkout -- <path>` when the file is missing, which is the way to bring it back.
 - `wipe` judges wildcards without `-r` (`rm notes/*`, `Remove-Item *.txt`, `del /q notes\*`) like a recursive delete. Files you name still pass, and so do patterns that only match compiled or temporary files.
 - A hook that crashes, cannot read its input or gets no answer from git says so in one line. The call runs, unless it names a delete (`wipe`) or a secret file (`secrets`).
 - `done` says when it cannot read the session record of an answer that claims a result.
