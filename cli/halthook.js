@@ -105,7 +105,7 @@ function status() {
   };
   const user = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), here = path.join(process.cwd(), '.claude');
   const places = path.resolve(user) === path.resolve(here) ? [[user, 'every project']] : [[user, 'every project'], [here, 'this project only']];
-  let ways = 0;
+  let ways = 0, disabled = false;
   const enabled = {};
   for (const [dir, scope] of places) {
     const f = path.join(dir, 'settings.json'), to = path.join(dir, 'halthook'), s = read(f);
@@ -124,10 +124,10 @@ function status() {
     const mineHere = [].concat(all[id]).filter((p) => p && (!p.projectPath || path.relative(p.projectPath, process.cwd()) === ''));
     if (!mineHere.length) continue;
     const on = enabled[id] !== false;
-    if (on) ways++;
+    if (on) ways++; else disabled = true;
     console.log((on ? 'installed' : 'switched off') + ': plugin ' + id + ' ' + mineHere.map((p) => p.version + ' (' + (p.scope === 'user' ? 'every project' : 'this project only') + ')').join(', '));
   }
-  if (!ways) console.log('not installed: nothing in ' + user + ' or ' + here);
+  if (!ways && !disabled) console.log('not installed: nothing in ' + user + ' or ' + here);
   if (ways > 1) console.log('It is installed ' + ways + ' ways, so each hook runs ' + ways + ' times. Keep one.');
 }
 function check() {

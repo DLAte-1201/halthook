@@ -1,10 +1,10 @@
 # halthook
 
-**Known gap, found on 25 December 2026, in every version so far:** `git rm -rf` on a folder and `git reset --merge` are not blocked, and they delete files you have staged but never committed. Commit before you let Claude Code run them. We are testing the fix.
-
 Free hooks for Claude Code. They stop it before it deletes a folder git cannot give back, reads your `.env`, or says "tests pass" when nothing ran. CLAUDE.md asks the model to behave; a hook stops the tool call.
 
 They work from the moment you install them. They do not bring files back.
+
+**Using 0.2.0 or the 0.2.1 preview?** Commit staged work or copy it out before letting Claude change files. Those versions could miss a command that removed the last staged copy. See the [upgrade and recovery notes](CHANGELOG.md).
 
 ## Just lost a file?
 
@@ -85,7 +85,7 @@ What it does stop:
 
 | Hook | Blocks | Lets through |
 |---|---|---|
-| `wipe` | `rm -r`, `Remove-Item -Recurse`, `find -delete` and wildcards such as `rm notes/*` on files git cannot give back; a recursive delete of your home folder, the project itself, `.git` or a path outside the project; `git reset --hard`, `git clean -f`, `git checkout -- .` and `git stash drop` when they would throw away work; `git push --force`; losing a `.env` that git does not have | a folder that is fully committed; build and cache folders; wildcards that only match compiled or temporary files (`*.o`, `*.pyc`, `*.tmp`); `git restore` and `git checkout --` on a file that is missing; `git reset --hard` with nothing to lose; `--force-with-lease` |
+| `wipe` | `rm -r`, `Remove-Item -Recurse`, `find -delete` and wildcards such as `rm notes/*` on files git cannot give back; a recursive delete of your home folder, the project itself, `.git` or a path outside the project; `git rm`, hard and merge resets, `git clean -f`, checkout, restore and stash drop or clear when they would throw away work; `git push --force`; losing a `.env` that git does not have | a folder that is fully committed; build and cache folders; wildcards that only match compiled or temporary files (`*.o`, `*.pyc`, `*.tmp`); `git restore` and `git checkout --` on a missing file when the staged copy survives; `git reset --hard` with nothing to lose; `--force-with-lease` |
 | `secrets` | reading `.env`, private keys, `~/.aws/credentials` and similar with the Read tool, Grep or a shell command; `git add .env`; copying `.env` to a plain name | `.env.example`, `source .env`, `--env-file .env`, `test -f .env`, listing only the variable names |
 | `done` | ending a turn on "tests pass" when no command ran, or when code changed after the last run; "fixed" or "deployed" when no tool ran in the turn | the same words with a run or an edit behind them; "I have not tested it" |
 
@@ -108,13 +108,18 @@ npx github:DLAte-1201/halthook check "rm notes/a.txt"
 halthook wipe: "/work/app/src" holds 2 items (src/app.js, src/new.js) that git cannot restore. Commit or copy that first.
 ```
 
-It reads through `sudo`, `bash -c`, `&&` chains, `cd`, variables, `$(...)`, `xargs` and heredocs, and it leaves commit messages and quoted text alone. Claude may run `git restore` on a file that was just deleted; on a file with edits it is refused.
+It recognizes common uses of `sudo`, `bash -c`, `&&` chains, `cd`, variables, `$(...)`, `xargs` and heredocs, and it leaves commit messages and quoted text alone. Claude can bring back a missing file from the index with `git restore`. An unstage or `git rm --cached` can also pass when the file on disk still holds the staged version. When the copies differ, save both before replacing either one.
 
 More limits:
 
+- The check sees the disk before the command runs. A script, alias, different index, custom Git settings, nested repository or an earlier step in the same command can change what Git sees. It does not check every low-level Git operation, branch or reflog deletion, or an untracked file in the way of a branch change or hard reset.
+- A file list supplied by another file or through stdin may make the hook check the whole repository. If you changed a file after staging it, even another `git add` or `git commit -a` can replace the staged copy. Save that version first. Aborting or skipping a conflict can discard a staged resolution. Edits to an unresolved file are outside this check until you stage them.
+- The shell reader handles simple assignments and simple loops over names. It can miss computed variables, shell options, advanced wildcard syntax, complex find expressions and links followed by find. Large or unreadable matches may be refused. The system temporary folder outside the project is exempt.
+- Secret checks look for a file name. A search of a directory, including Grep in content mode, a broad `git add .` or a program that builds a name can still read or stage a secret. Keep secrets outside the project.
+
 - It is pattern matching, not a sandbox. It stops mistakes, not an attacker. Keep your permission settings and your backups.
 - `done` reads English only. It checks that something ran, not that it succeeded.
-- When a hook crashes, cannot read its input or gets no answer from git in 5 seconds, it says so in one line. The command then runs, unless it names a delete (`wipe`) or a secret file (`secrets`): those are refused. Refusing everything would leave Claude without any command until the fault is mended.
+- When a hook crashes, cannot read its input or gets no answer from git in 5 seconds, it says so in one line. It refuses recognizable destructive commands and named secrets in the tool input. If the command or path cannot be recovered, it lets the call run. Refusing everything would leave Claude without any command until the fault is mended.
 - If Node cannot start or a hook runs into its time limit, the command runs. Claude Code shows a "hook failed" notice.
 - Tested on Windows 11 with Git Bash. macOS and Linux: not tested yet; reports are welcome.
 
@@ -150,7 +155,7 @@ We rebuilt ten public reports of coding agents deleting files, as eleven cases, 
 
 ## Settings
 
-Optional. Create `~/.claude/halthook/config.json`. The names below are examples:
+Optional. Create `~/.claude/halthook/config.json` for a user install or `.claude/halthook/config.json` in the project for `--project`. The names below are examples:
 
 ```json
 {
@@ -161,7 +166,7 @@ Optional. Create `~/.claude/halthook/config.json`. The names below are examples:
 }
 ```
 
-`off` switches hooks off by name, for example `["done"]`; `rebuildable` adds folder names that may be deleted, `secretFiles` and `notSecret` add and excuse file names. If the file is not valid JSON, a line says so at the end of each turn and with every refusal; until you correct it all three hooks are on, and of your settings only `secretFiles` still counts. The plugin install has no settings file.
+`off` switches hooks off by name, for example `["done"]`; `rebuildable` adds folder names that may be deleted, `secretFiles` and `notSecret` add and excuse file names. If the file is not valid JSON, a line says so at the end of each turn and with every refusal; until you correct it all three hooks are on, and of your settings only readable names in `secretFiles` still count. The plugin install has no settings file.
 
 ## The paid kit
 
@@ -193,7 +198,7 @@ It needs Python 3.10+. Tested on Windows 11; its tests also pass on Linux; macOS
 
 The files are the same in both. Team covers up to 5 people at a time, and a place can pass to someone new. Work you do for clients counts as your own work; the kit itself is not passed on. You pay once, and every later version we put on the Gumroad page is free. 14-day money back guarantee.
 
-[What it does, its limits, the folders it writes to, and where to buy](https://reseorch-ai.com/halthook/).
+[What it does, its limits and the folders it writes to](https://reseorch-ai.com/halthook/).
 
 ## Development
 

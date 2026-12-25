@@ -1,6 +1,16 @@
 # Changelog
 
-## 0.2.1 (unreleased)
+## 0.2.2 (unreleased)
+
+In 0.2.0 and the unpublished 0.2.1 preview, `git rm -rf` and `git reset --merge` could remove a staged file that had never been committed. If the file on disk was missing or different, even unstaging or staging again could lose the only reference to that version. Some wildcard deletes could also remove drafts and ignored files. A secret named in a command could be printed despite the hook.
+
+Commit first or copy both versions somewhere safe. `git show :path/to/file` reads the staged version while it is still there. After 0.2.2 is available, repeat the install in the same place and restart Claude Code. If work is already missing, stop writing to the repository, make a copy including `.git`, and check backups and editor history. A staged file may still exist as an unnamed Git object. Avoid pruning or garbage collection while looking for it. The free hooks cannot undo a loss.
+
+- Check the index and working files separately before Git removes or replaces either copy. An ordinary restore of a missing file still passes.
+- Check bracketed paths, negative patterns, variables, Windows switches, Git directory options and more find commands. Allow literal file names, simple build cleanup loops and PowerShell previews.
+- Recognize more named secret reads. A bad input no longer treats a directory name as a delete command. Keep readable extra secret names when settings are broken and report disabled plugins correctly.
+
+## 0.2.1 (unreleased preview, superseded by 0.2.2)
 
 - `wipe` lets Claude run `git restore <path>` and `git checkout -- <path>` when the file is missing, which is the way to bring it back. Edits, and a staged version the command would replace, are still protected.
 - `wipe` judges wildcards without `-r` (`rm notes/*`, `Remove-Item *.txt`, `del /q notes\*`) like a recursive delete. Files you name still pass, and so do patterns that only match compiled or temporary files.

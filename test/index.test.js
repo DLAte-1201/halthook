@@ -34,9 +34,9 @@ function loss(argv, state) {
     assert.ok(result,'hook passed '+argv);
   });
 }
-for (const cmd of ['rm -rf draft','rm draft/a','reset --merge','reset --hard','checkout -qf HEAD','switch -f --detach HEAD','restore -SW draft','restore -S -Ws HEAD draft/a','checkout HEAD draft/a','read-tree --reset -u HEAD']) loss(cmd,'same');
+for (const cmd of ['reset --har','reset --mer','restore --stag --work draft/a','checkout --for HEAD','rm -rf draft','rm -f draft/a','reset --merge','reset --hard','checkout -qf HEAD','switch -f --detach HEAD','restore -SW draft','restore -S -Ws HEAD draft/a','checkout HEAD draft/a','read-tree --reset -u HEAD']) loss(cmd,'same');
 for (const cmd of ['reset','reset HEAD draft','reset --mixed','restore --staged draft','checkout HEAD draft/a','rm --cached -rf draft','add -u','add -A','update-index --remove draft/a','read-tree HEAD']) loss(cmd,'missing');
-for (const cmd of ['reset','restore -S draft','add draft','add .','update-index draft/a','rm -f draft/a']) {
+for (const cmd of ['reset','reset --keep','read-tree --empty','update-index --force-remove draft/a','restore -S draft','add draft','add .','update-index draft/a','rm -f draft/a']) {
   loss(cmd,'different');
 }
 test('ordinary unstage, refresh and recovery keep a copy',()=>{
@@ -44,12 +44,17 @@ test('ordinary unstage, refresh and recovery keep a copy',()=>{
   for(const cmd of ['reset','reset --soft HEAD','restore -S draft','rm --cached draft/a','checkout -- draft','restore draft','add .','rm -nrf draft','checkout -b topic','switch -c topic','stash push','update-index --refresh'])
     assert.equal(ask(cmd),null,cmd);
 });
-test('new staged path without force and stash removal',()=>{
+test('new staged path',()=>{
   git('reset','--hard','HEAD');
   fs.writeFileSync(path.join(cwd,'new'),'new');
   git('add','new');
   for(const cmd of ['reset --merge','rm -rf .','restore -SW new']) assert.ok(ask(cmd),cmd);
-  git('stash','push','-q');
+  assert.throws(()=>git('rm','new'),/staged/);
+  git('reset','--keep');
+  assert.equal(fs.readFileSync(path.join(cwd,'new'),'utf8'),'new');
+});
+test('stash drop and clear require a stash',()=>{
+  put('stash'); git('stash','push','-q');
   for(const sub of ['drop','clear']) {
     if(sub==='clear') { put('stash'); git('stash','push','-q'); }
     assert.ok(ask('stash '+sub));
@@ -57,4 +62,64 @@ test('new staged path without force and stash removal',()=>{
     assert.equal(git('stash','list'),'');
     assert.equal(ask('stash '+sub),null);
   }
+});
+
+test('only a working copy changes, or remains, on disk',()=>{
+  git('reset','--hard','HEAD'); put('staged'); git('add','.');
+  for(const cmd of ['reset --keep','restore --source=HEAD draft','restore -sHEAD draft','checkout -f -- draft/a','checkout-index -af'])
+    assert.equal(ask(cmd),null,cmd);
+  put('different');
+  assert.ok(ask('checkout-index -af'));
+  assert.ok(ask('commit -am next'));
+  assert.ok(ask('commit -nam next'));
+  assert.ok(ask('restore --source=HEAD draft'));
+  git('reset','HEAD');
+  assert.equal(ask('reset --merge'),null);
+  git('reset','--merge');
+  assert.equal(fs.readFileSync(file,'utf8'),'different');
+});
+test('new staged file actually removed by merge reset or recursive git rm',()=>{
+  for(const cmd of ['rm -rf draft','reset --merge']) {
+    git('reset','--hard','HEAD');
+    const fresh = path.join(cwd,'draft/new');
+    fs.writeFileSync(fresh,'only copy');
+    git('add','draft/new');
+    const why = ask(cmd);
+    git(...cmd.split(' '));
+    assert.equal(fs.existsSync(fresh),false);
+    assert.equal(git('ls-files','draft/new'),'');
+    assert.ok(why);
+  }
+});
+for (const [operation,action] of [['rebase','abort'],['cherry-pick','abort'],['revert','abort'],['merge','abort'],['rebase','skip'],['cherry-pick','skip'],['revert','skip']]) {
+  test(operation+' --'+action+' removes a staged resolution',()=>{
+    const repo = fs.mkdtempSync(path.join(box,'abort-'));
+    const g = (...args) => execFileSync('git',['-c','user.name=t','-c','user.email=t@example.invalid',...args],
+      {cwd:repo,windowsHide:true,stdio:['ignore','pipe','pipe']});
+    const f = path.join(repo,'note');
+    const save = text => { fs.writeFileSync(f,text); g('add','note'); g('commit','-qm',text); };
+    g('init','-q','-b','one');
+    save('base'); g('checkout','-qb','two'); save('other');
+    if (operation!=='revert') g('checkout','-q','one');
+    save('mine');
+    assert.throws(()=>g(operation, operation==='revert' ? 'HEAD~' : 'two'));
+    const call = {tool_name:'Bash',tool_input:{command:'git '+operation+' --'+action},cwd:repo};
+    assert.equal(require('../lib/wipe').check(call,{}),null);
+    fs.writeFileSync(f,'new resolution'); g('add','note');
+    const why = require('../lib/wipe').check(call,{});
+    g(operation,'--'+action);
+    assert.notEqual(fs.readFileSync(f,'utf8'),'new resolution');
+    assert.notEqual(g('show',':note').toString(),'new resolution');
+    assert.ok(why);
+  });
+}
+test('forced checkout of the previous branch',()=>{
+  git('reset','--hard','HEAD');
+  git('checkout','-qb','elsewhere');
+  put('only staged'); git('add','.');
+  const why = ask('checkout -f -');
+  git('checkout','-f','-');
+  assert.equal(fs.readFileSync(file,'utf8'),'base');
+  assert.equal(git('show',':draft/a'),'base');
+  assert.ok(why);
 });
