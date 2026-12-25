@@ -18,6 +18,8 @@ After release, update the plugin or repeat the original CLI install in the same 
 - Check more shell targets, including simple loops, brace alternatives, repeated find actions, xargs placeholders and cmd.exe deletes. Recognize append redirects, PowerShell filters and search patterns.
 - Check additional named secret reads and copy destinations. Preserve outer redirects and assignments around shell scripts.
 - Stop CLI changes when settings have an unexpected structure. Accept `--powershell` on either side of the command in `check`.
+- README: when `/rewind` and `git restore` cannot help, what a `--project` install needs, and what still passes.
+- `replay/`: run again with these hooks and with version 0.3.4 of the paid kit. The counts are the same as before: four and eleven of eleven.
 
 ## 0.2.1 (unreleased preview, superseded by 0.2.2)
 

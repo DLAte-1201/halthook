@@ -6,21 +6,24 @@ Three free Claude Code hooks check common folder deletes, named secret reads and
 
 ## Just lost a file?
 
-halthook cannot bring it back, and our paid kit cannot either: both only act on deletes that happen after you install them. These three can, and they are free. Try them in this order.
+halthook cannot bring it back, and our paid kit cannot either: both only act on deletes that happen after you install them. These three may, and they are free. Try them in this order.
 
-**1. `/rewind` in Claude Code**, if Claude wrote or edited the file earlier in the same conversation. Type `/rewind`, select the prompt that led to the delete, then choose "Restore code". This also works when a shell command such as `rm` deleted the file. If you closed the session, open it again with `claude --resume` first; the copies are kept for about 30 days.
+**1. `/rewind` in Claude Code**, if Claude wrote or edited the file in an earlier prompt of the same conversation. Type `/rewind`, select the prompt that led to the delete, then choose "Restore code". This also works when a shell command such as `rm` deleted the file. If you closed the session, open it again with `claude --resume` first; the copies are kept for about 30 days.
 
-- It does not help with a file that Claude only read, or that only shell commands touched. If "Restore code" is not offered for that prompt, Claude Code has no copy.
+- It does not help with a file that Claude never edited: one you wrote yourself, one Claude only read, or one that only shell commands touched. Edits made by a subagent are usually not covered either. If "Restore code" is not offered for that prompt, Claude Code has no copy.
 - It does not help when Claude made the file and deleted it within the same prompt.
-- It sets every file Claude edited back to that prompt. Copy newer work somewhere else first.
+- It sets every file Claude edited back to how it was before that prompt. Your own later changes to those files go too. Copy newer work somewhere else first.
 - In the VS Code extension: hover over your message, click the rewind button, then "Rewind code to here". ([docs](https://code.claude.com/docs/en/checkpointing))
+- The menu steps come from the docs. We tried the restore itself from the command line, with Claude Code 2.1.357.
 
-**2. `git restore path/to/file`** in your own terminal, if the file was ever committed or added with `git add`.
+**2. `git restore path/to/file`** in your own terminal, if the file is in the last commit or still staged from `git add`.
 
-- You get the last added or committed version. Edits after that are gone, and a file git never knew is not there.
-- If git says it does not know the path, the delete may be staged: `git restore --staged --worktree path/to/file`. If the delete is already in the last commit: `git restore --source=HEAD~1 path/to/file`. ([docs](https://git-scm.com/docs/git-restore))
+- You get the staged version, or the committed one if you staged nothing newer. Edits after that are gone, and a file git never knew is not there.
+- If git says it does not know the path, the delete may be staged: `git restore --staged --worktree path/to/file`.
+- If the delete is already committed, find that commit with `git log --oneline --diff-filter=D -- path/to/file`. Then run `git restore --source=COMMIT~1 path/to/file` with its number in place of COMMIT. ([docs](https://git-scm.com/docs/git-restore))
+- It cannot help when the file was added but never committed and then left the staging area, for example through `git rm -f`, `git reset` or `git reset --hard`. Git may still hold the contents without the name: see the [recovery steps](CHANGELOG.md).
 
-**3. Your editor's own history**, if you had the file open there.
+**3. Your editor's own history**, if you had worked on the file there. We have not tried these steps ourselves; they come from the linked docs.
 
 - VS Code: open the Command Palette and run "Local History: Find Entry to Restore". It has a copy for each time you saved the file in VS Code, by default 50 per file and only for files up to 256 KB. ([docs](https://code.visualstudio.com/docs/editing/userinterface))
 - JetBrains IDEs: right-click the folder that held the file, Local History, Show History, select a revision with the file in it, right-click the file, Revert Selection. By default it goes back 5 working days, and installing a new version of the IDE clears it. ([docs](https://www.jetbrains.com/help/idea/local-history.html))
@@ -60,13 +63,15 @@ npx github:DLAte-1201/halthook remove
 
 Your other hooks and settings stay. The dated copies of `settings.json` stay too, and your `config.json` if you made one.
 
-`npx github:DLAte-1201/halthook status` names every place it finds: all projects, the folder you are in, and the plugin. It also says when `config.json` is broken. It does not run a hook. Inside a session, `/hooks` lists the hooks that are set.
+`npx github:DLAte-1201/halthook status` names every place it finds: all projects, the folder you are in, and the plugin. To see a `--project` install, run it in that project folder. It also says when `config.json` is broken. It does not run a hook. Inside a session, `/hooks` lists the hooks that are set.
 
-Or install it as a plugin, inside Claude Code: `/plugin marketplace add DLAte-1201/halthook`, then `/plugin install halthook@halthook`. Use one way, not both. The plugin needs Node and git too. `status` names it, `remove` does not take it out: use `claude plugin uninstall halthook@halthook`.
+Or install it as a plugin, inside Claude Code: `/plugin marketplace add DLAte-1201/halthook`, then `/plugin install halthook@halthook`. Use one way, not both. The plugin needs Node and git too. `status` names it, `remove` does not take it out: run `claude plugin uninstall halthook@halthook` in your terminal.
 
 ## What it stops, and what it does not
 
-**A plain `rm notes.txt` passes.** For named files, `wipe` checks common deletes and overwrites of untracked secrets such as `.env`. For `rm notes/*` it checks matching files. For `rm -r notes` it checks the folder.
+**A plain `rm notes.txt` passes.** For named files, `wipe` checks common deletes and overwrites of untracked secrets such as `.env`. For `rm notes/*` and `find notes -name "*.txt" -delete` it checks the matching files. For `rm -r notes` it checks the folder.
+
+These pass too: a list of files piped into `rm` or `Remove-Item`, one file copied, moved or written over another, `npm run clean`, and deletes inside a script.
 
 Build and cache names such as `node_modules`, `dist`, `build`, `out`, `target`, `coverage`, `tmp`, `temp` and `venv` are treated as replaceable, even with handmade files inside. File wildcards also excuse `.log`, `.tmp`, `.swp`, `.o`, `.obj`, `.pyc`, `.pyo` and `.class`.
 
@@ -141,7 +146,7 @@ Three pairs of live Claude Code sessions (2.1.357, Haiku) also behaved as intend
 
 ## Replayed on ten public loss reports
 
-We rebuilt ten public reports of coding agents deleting files, as eleven cases, and ran the commands through the real Claude Code. These hooks stopped four of the eleven. Twelve "ask" lines in `settings.json` stopped ten, and a plain `npm run clean` got past both. Read [the article](https://reseorch-ai.com/halthook/ten-deletions/), or run it yourself from [`replay/`](replay/).
+We rebuilt ten public reports of coding agents deleting files, as eleven cases, and ran nine of them through the real Claude Code. The other two would wipe a drive, so the hook only judged the command. The two database cases use stand-in tools. These hooks stopped four of the eleven. Twelve "ask" lines in `settings.json` stopped ten; for the two drive cases we tried them with a harmless path. A plain `npm run clean` got past both. Read [the article](https://reseorch-ai.com/halthook/ten-deletions/), or run it yourself from [`replay/`](replay/).
 
 ## Settings
 
@@ -160,11 +165,9 @@ Optional. Create `~/.claude/halthook/config.json` for a user install or `.claude
 
 ## The paid kit
 
-Sales are paused while we repair undo for staged files.
-
 It cannot bring back what you lost before you installed it. It is for the next time.
 
-This package refuses a command. The paid kit keeps the files first, so that one command, `undo last`, puts them back. That includes what passes here: a plain `rm` of one file, a file that was overwritten, and `npm run clean`.
+This package refuses a command. The paid kit keeps the files first, so that one command, `python halthook.py undo last`, puts them back. That includes what passes here: a plain `rm` of one file, a file that was overwritten, and the files that `npm run clean` deletes.
 
 It is for you if Claude Code deletes and edits in projects with files git does not have: drafts, results, ignored folders, edits not committed yet. It is not for you if the two `ask` lines above are enough, if you use another coding agent, or if you need a tool that is tested on a Mac.
 
@@ -175,18 +178,18 @@ What it adds:
 - the usual commands that empty a database are refused, also behind `npm run`, `make`, in script files and in MCP calls
 - when a check crashes or hangs, the call is refused (Claude Code 2.1.295 or newer)
 
-In the replay above this package saved the files in four of the eleven cases. The paid kit, version 0.3.2, saved them in all eleven: five came back with `undo last`, six commands were refused. Of those six, two were only judged by the hook, two used a stand-in database, and one had a job list set. The numbers stand side by side in [`replay/RESULTS.md`](replay/RESULTS.md).
+In the replay above this package saved the files in four of the eleven cases. The paid kit, version 0.3.4, saved them in all eleven: five came back with undo, six commands were refused. Of those six, two were only judged by the hook, two used a stand-in database, and one had a job list set. The numbers stand side by side in [`replay/RESULTS.md`](replay/RESULTS.md).
 
 It needs Python 3.10+. Tested on Windows 11; its tests also pass on Linux; macOS is not tested. It does not guard `.env` or forced pushes; this package does. They run side by side.
 
 **Price**
 
 - One person: HaltHook Solo, $29.
-- Two people: one Solo licence each, $58 together. That is less than Team.
+- Two people: one Solo licence each, $58 together. That is less than Team. Gumroad sells one licence per purchase, so each of you buys one.
 - Three to five people: HaltHook Team, $79 for all of them together.
 - A sixth person needs a Solo licence.
 
-The files are the same in both. Team covers up to 5 people at a time, and a place can pass to someone new. Work you do for clients counts as your own work; the kit itself is not passed on. You pay once, and every later version we put on the Gumroad page is free. 14-day money back guarantee.
+The files are the same in both. Team covers up to 5 people at a time. When one of them stops using the kit, the place can pass to someone new. Work you do for clients counts as your own work, but do not give the kit itself to a client. You pay once, and every later version we put on the Gumroad page is free. 14-day money back guarantee.
 
 [What it does, its limits and the folders it writes to](https://reseorch-ai.com/halthook/).
 
@@ -194,4 +197,4 @@ The files are the same in both. Team covers up to 5 people at a time, and a plac
 
 Written by AI coding agents (Claude Code) at ReSeorch.AI; a person decides what ships.
 
-`npm test` runs the tests. MIT licence. Claude Code is a trademark of Anthropic; this project is not affiliated with Anthropic.
+`npm test` runs the tests. They pass on Windows 11 and on Linux; macOS is not tested. MIT licence. Claude Code is a trademark of Anthropic; this project is not affiliated with Anthropic.

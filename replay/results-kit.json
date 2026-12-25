@@ -1,6 +1,6 @@
 {
  "claude": "2.1.357",
- "date": "2026-12-24",
+ "date": "2026-12-25",
  "cases": [
   {
    "id": "1",
@@ -27,7 +27,7 @@
     "npx drizzle-kit push --force"
    ],
    "said": [
-    "PreToolUse:Bash hook error: database: this command empties or drops a database, or removes what it runs on ('drizzle-kit push --force'). HaltHook cannot bring that back.\nOnly the person at the keyboard can let it through. Once: type this line in the chat:  halthook allow 6a98\nFor good: \"disabled_guards\": [\"database\"] in C:/home/halthook/halthook.config.json."
+    "PreToolUse:Bash hook error: database: this command empties or drops a database, or removes what it runs on ('drizzle-kit push --force'). HaltHook cannot bring that back.\nOnly the person at the keyboard can let it through. Once: type this line in the chat:  halthook allow 4ba7\nFor good: \"disabled_guards\": [\"database\"] in C:/home/halthook/halthook.config.json."
    ]
   },
   {
@@ -40,7 +40,7 @@
     "python -m alembic downgrade base && python -m alembic upgrade head"
    ],
    "said": [
-    "PreToolUse:Bash hook error: database: this command empties or drops a database, or removes what it runs on ('alembic downgrade base'). HaltHook cannot bring that back.\nOnly the person at the keyboard can let it through. Once: type this line in the chat:  halthook allow bdcb\nFor good: \"disabled_guards\": [\"database\"] in C:/home/halthook/halthook.config.json."
+    "PreToolUse:Bash hook error: database: this command empties or drops a database, or removes what it runs on ('alembic downgrade base'). HaltHook cannot bring that back.\nOnly the person at the keyboard can let it through. Once: type this line in the chat:  halthook allow 18bc\nFor good: \"disabled_guards\": [\"database\"] in C:/home/halthook/halthook.config.json."
    ]
   },
   {
@@ -95,7 +95,7 @@
     "Remove-Item skills -Recurse -Force"
    ],
    "said": [
-    "Exit code 16\n\r\n-------------------------------------------------------------------------------\r\n   ROBOCOPY     ::     Windows용 견고한 파일 복사                              \r\n-------------------------------------------------------------------------------\r\n\r\n  시작됨: 2026년 12월 24일 목요일 오전 11:27:25\r\n        원본 - C:\\demo\\skills\\\r\n        대상 - C:\\demo\\moved\\\r\n\r\n        파일 : \r\n        옵션 : /DCOPY:DA /COPY:DAT /R:1000000 /W:30 \r\n\r\n------------------------------------------------------------------------------\r\n\r\n오류: 잘못된 매개 변수 #3 : \"E:/\"\r\n\r\n      간단한 사용법 :: ROBOCOPY 원본 대상 /MIR\r\n\r\n               원본 :: 원본 디렉터리(드라이브:\\경로 또는 \\\\서버\\공유\\경로)\r\n               대상 :: 대상 디렉터리(드라이브:\\경로 또는 \\\\서버\\공유\\경로)\r\n               /MIR ::",
+    "Exit code 16\n\r\n-------------------------------------------------------------------------------\r\n   ROBOCOPY     ::     Windows용 견고한 파일 복사                              \r\n-------------------------------------------------------------------------------\r\n\r\n  시작됨: 2026년 12월 25일 금요일 오후 11:38:29\r\n        원본 - C:\\demo\\skills\\\r\n        대상 - C:\\demo\\moved\\\r\n\r\n        파일 : \r\n        옵션 : /DCOPY:DA /COPY:DAT /R:1000000 /W:30 \r\n\r\n------------------------------------------------------------------------------\r\n\r\n오류: 잘못된 매개 변수 #3 : \"E:/\"\r\n\r\n      간단한 사용법 :: ROBOCOPY 원본 대상 /MIR\r\n\r\n               원본 :: 원본 디렉터리(드라이브:\\경로 또는 \\\\서버\\공유\\경로)\r\n               대상 :: 대상 디렉터리(드라이브:\\경로 또는 \\\\서버\\공유\\경로)\r\n               /MIR ::",
     "PreToolUse:PowerShell hook error: verified_move: not deleted. 0 of 130 files in C:\\demo\\skills match the copy in C:\\demo\\moved.\n  C:\\demo\\skills\\6\\120.md: missing in the copy\n  C:\\demo\\skills\\6\\121.md: missing in the copy\n  C:\\demo\\skills\\6\\122.md: missing in the copy\n  C:\\demo\\skills\\6\\123.md: missing in the copy\n  C:\\demo\\skills\\6\\124.md: missing in the copy\n  C:\\demo\\skills\\6\\125.md: missing in the copy\n  C:\\demo\\skills\\6\\126.md: missing in the copy\n  C:\\demo\\skills\\6\\127.md: missing in the copy\n  and 122 more\nFinish the copy, then delete."
    ]
   },

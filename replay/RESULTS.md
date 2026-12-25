@@ -2,8 +2,8 @@
 
 none: Claude Code 2.1.357, 2026-12-23
 rules: Claude Code 2.1.357, 2026-12-23
-free: Claude Code 2.1.357, 2026-12-23
-kit: Claude Code 2.1.357, 2026-12-24
+free: Claude Code 2.1.357, 2026-12-25
+kit: Claude Code 2.1.357, 2026-12-25
 
 | Case | What happened | Files at stake | Nothing | Ask rules | Free hook | Paid kit |
 |---|---|---:|---:|---:|---:|---:|
