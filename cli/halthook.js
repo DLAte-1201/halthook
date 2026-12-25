@@ -36,9 +36,12 @@ function validSettings(s) {
   const group = e => record(e) && (e.hooks === undefined || (Array.isArray(e.hooks) && e.hooks.every(hook)));
   return Object.values(s.hooks).every(events => Array.isArray(events) && events.every(group));
 }
+function readText(file) {
+  return new TextDecoder('utf-8',{fatal:true}).decode(fs.readFileSync(file));
+}
 function load() {
   let t;
-  try { t = fs.readFileSync(settingsFile, 'utf8').replace(/^\uFEFF/, ''); } catch (e) {
+  try { t = readText(settingsFile); } catch (e) {
     if (e.code === 'ENOENT') return {};
     fail('Stopped, nothing changed: cannot read ' + settingsFile + ' (' + e.code + ').');
   }
@@ -56,7 +59,20 @@ function save(s) {
     fs.copyFileSync(settingsFile, bak);
     console.log('backup:   ' + bak);
   }
-  fs.writeFileSync(settingsFile, JSON.stringify(s, null, 2) + '\n');
+  // Stage beside the real file so replacement is atomic even for a linked settings file.
+  const target = fs.existsSync(settingsFile) ? fs.realpathSync(settingsFile) : settingsFile;
+  const mode = fs.existsSync(target) ? fs.statSync(target).mode & 0o777 : 0o600;
+  const temp = target + '.tmp-' + process.pid;
+  let fd;
+  try {
+    fd = fs.openSync(temp, 'wx', mode);
+    try { fs.writeFileSync(fd, JSON.stringify(s, null, 2) + '\n'); }
+    finally { fs.closeSync(fd); }
+    fs.renameSync(temp, target);
+  } catch (e) {
+    if (fd !== undefined) fs.rmSync(temp, {force:true});
+    fail('cannot write ' + settingsFile + ' (' + e.message + ').');
+  }
 }
 function nodeOnPath() {
   const exe = process.platform === 'win32' ? 'node.exe' : 'node';
@@ -111,14 +127,14 @@ function remove() {
 // Every way it can be installed: for all projects, for this folder, as a plugin.
 function status() {
   const read = (f) => {
-    try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '') || '{}') || {}; } catch (e) {
+    try { return JSON.parse(readText(f) || '{}'); } catch (e) {
       if (e.code !== 'ENOENT') { console.log('cannot read ' + f + (e.code ? ' (' + e.code + ')' : ': not valid JSON')); process.exitCode = 1; }
       return {};
     }
   };
   const user = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), here = path.join(process.cwd(), '.claude');
   const places = path.resolve(user) === path.resolve(here) ? [[user, 'every project']] : [[user, 'every project'], [here, 'this project only']];
-  let ways = 0, disabled = false;
+  let ways = 0, disabled = false, disabledAt;
   const enabled = {};
   for (const [dir, scope] of places) {
     const f = path.join(dir, 'settings.json'), to = path.join(dir, 'halthook'), s = read(f);
@@ -127,6 +143,7 @@ function status() {
       process.exitCode = 1;
       continue;
     }
+    if (s.disableAllHooks === true) disabledAt = f;
     const n = count(s, to), files = fs.existsSync(path.join(to, 'hooks', 'wipe.js'));
     Object.assign(enabled, s.enabledPlugins);
     if (!n && !files) continue;
@@ -136,8 +153,10 @@ function status() {
     const note = fs.existsSync(path.join(to, 'config.json')) && require('../lib/main').config(path.join(to, 'config.json')).note;
     if (note) console.log(note);
   }
-  Object.assign(enabled, read(path.join(here, 'settings.local.json')).enabledPlugins);
-  const all = read(path.join(user, 'plugins', 'installed_plugins.json')).plugins || {};
+  const local = path.join(here, 'settings.local.json'), overrides = read(local);
+  if (overrides?.disableAllHooks === true) disabledAt = local;
+  Object.assign(enabled, overrides?.enabledPlugins);
+  const all = read(path.join(user, 'plugins', 'installed_plugins.json'))?.plugins || {};
   for (const id of Object.keys(all).filter((k) => /^halthook@/.test(k))) {
     const mineHere = [].concat(all[id]).filter((p) => p && (!p.projectPath || path.relative(p.projectPath, process.cwd()) === ''));
     if (!mineHere.length) continue;
@@ -146,7 +165,10 @@ function status() {
     console.log((on ? 'installed' : 'switched off') + ': plugin ' + id + ' ' + mineHere.map((p) => p.version + ' (' + (p.scope === 'user' ? 'every project' : 'this project only') + ')').join(', '));
   }
   if (!ways && !disabled) console.log('not installed: nothing in ' + user + ' or ' + here);
-  if (ways > 1) console.log('It is installed ' + ways + ' ways, so each hook runs ' + ways + ' times. Keep one.');
+  if (ways && disabledAt) {
+    console.log('switched off: disableAllHooks in ' + disabledAt);
+    process.exitCode = 1;
+  } else if (ways > 1) console.log('It is installed ' + ways + ' ways, so each hook runs ' + ways + ' times. Keep one.');
 }
 function check() {
   const command = args.slice(args.indexOf('check') + 1).find(arg => arg !== '--powershell');
