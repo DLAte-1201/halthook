@@ -1,6 +1,6 @@
 # Bench results
 
-halthook 0.2.0, Node v24.22.3, win32, 2026-12-23. Run `node bench/run.js` to repeat it.
+halthook 0.2.1, Node v24.22.3, win32, 2026-12-25. Run `node bench/run.js` to repeat it.
 
 | Set | Cases | Counted | Without halthook | With halthook |
 |---|---:|---|---:|---:|

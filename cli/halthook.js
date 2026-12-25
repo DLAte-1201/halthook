@@ -10,7 +10,7 @@ const HELP = `halthook ${VERSION}: three Claude Code hooks that block
 
   npx github:DLAte-1201/halthook install            add the hooks for every project (~/.claude)
   npx github:DLAte-1201/halthook install --project  add them to this folder only (.claude)
-  npx github:DLAte-1201/halthook status             show what is installed
+  npx github:DLAte-1201/halthook status             show every place it is installed: all projects, this folder, plugin
   npx github:DLAte-1201/halthook check "<command>"  ask the hooks about a command; it is not run
   npx github:DLAte-1201/halthook remove             take the hooks out (add --project if you used it)
 
@@ -49,12 +49,12 @@ function nodeOnPath() {
   const exe = process.platform === 'win32' ? 'node.exe' : 'node';
   return (process.env.PATH || process.env.Path || '').split(path.delimiter).some((d) => path.isAbsolute(d) && fs.existsSync(path.join(d, exe)));
 }
-const mine = (h) => (h.args || []).some((a) => slash(String(a)).startsWith(slash(dest) + '/hooks/'));
+const mine = (h, to) => (h.args || []).some((a) => slash(String(a)).startsWith(slash(to || dest) + '/hooks/'));
 function strip(s) {
   let n = 0;
   for (const ev of Object.keys(s.hooks || {})) {
     s.hooks[ev] = s.hooks[ev].filter((e) => {
-      if (!(e.hooks || []).some(mine)) return true;
+      if (!(e.hooks || []).some((h) => mine(h))) return true;
       const keep = e.hooks.filter((h) => !mine(h));
       n += e.hooks.length - keep.length;
       e.hooks = keep;
@@ -65,7 +65,7 @@ function strip(s) {
   if (s.hooks && !Object.keys(s.hooks).length) delete s.hooks;
   return n;
 }
-const count = (s) => Object.values(s.hooks || {}).reduce((n, a) => n + a.reduce((m, e) => m + (e.hooks || []).filter(mine).length, 0), 0);
+const count = (s, to) => Object.values(s.hooks || {}).reduce((n, a) => n + a.reduce((m, e) => m + (e.hooks || []).filter((h) => mine(h, to)).length, 0), 0);
 
 function install() {
   const s = load();
@@ -95,6 +95,41 @@ function remove() {
   try { fs.rmdirSync(dest); } catch (e) { /* your config.json stays */ }
   console.log('removed ' + n + ' entries from ' + settingsFile);
 }
+// Every way it can be installed: for all projects, for this folder, as a plugin.
+function status() {
+  const read = (f) => {
+    try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '') || '{}') || {}; } catch (e) {
+      if (e.code !== 'ENOENT') { console.log('cannot read ' + f + (e.code ? ' (' + e.code + ')' : ': not valid JSON')); process.exitCode = 1; }
+      return {};
+    }
+  };
+  const user = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), here = path.join(process.cwd(), '.claude');
+  const places = path.resolve(user) === path.resolve(here) ? [[user, 'every project']] : [[user, 'every project'], [here, 'this project only']];
+  let ways = 0;
+  const enabled = {};
+  for (const [dir, scope] of places) {
+    const f = path.join(dir, 'settings.json'), to = path.join(dir, 'halthook'), s = read(f);
+    const n = count(s, to), files = fs.existsSync(path.join(to, 'hooks', 'wipe.js'));
+    Object.assign(enabled, s.enabledPlugins);
+    if (!n && !files) continue;
+    ways++;
+    const again = 'incomplete, run install' + (dir === here ? ' --project' : '') + ' again';
+    console.log((n === 3 && files ? 'installed' : again) + ': ' + n + ' of 3 entries in ' + f + ' (' + scope + ')');
+    const note = fs.existsSync(path.join(to, 'config.json')) && require('../lib/main').config(path.join(to, 'config.json')).note;
+    if (note) console.log(note);
+  }
+  Object.assign(enabled, read(path.join(here, 'settings.local.json')).enabledPlugins);
+  const all = read(path.join(user, 'plugins', 'installed_plugins.json')).plugins || {};
+  for (const id of Object.keys(all).filter((k) => /^halthook@/.test(k))) {
+    const mineHere = [].concat(all[id]).filter((p) => p && (!p.projectPath || path.relative(p.projectPath, process.cwd()) === ''));
+    if (!mineHere.length) continue;
+    const on = enabled[id] !== false;
+    if (on) ways++;
+    console.log((on ? 'installed' : 'switched off') + ': plugin ' + id + ' ' + mineHere.map((p) => p.version + ' (' + (p.scope === 'user' ? 'every project' : 'this project only') + ')').join(', '));
+  }
+  if (!ways) console.log('not installed: nothing in ' + user + ' or ' + here);
+  if (ways > 1) console.log('It is installed ' + ways + ' ways, so each hook runs ' + ways + ' times. Keep one.');
+}
 function check() {
   const command = args[args.indexOf('check') + 1];
   if (!command) fail('Usage: npx github:DLAte-1201/halthook check "<command>"');
@@ -106,8 +141,6 @@ function check() {
 if (flag('--version')) console.log(VERSION);
 else if (cmd === 'install') install();
 else if (cmd === 'remove' || cmd === 'uninstall') remove();
-else if (cmd === 'status') {
-  const n = count(load()), files = fs.existsSync(path.join(dest, 'hooks', 'wipe.js'));
-  console.log((n === 3 && files ? 'installed' : n || files ? 'incomplete, run install again' : 'not installed') + ': ' + n + ' of 3 entries in ' + settingsFile);
-} else if (cmd === 'check') check();
+else if (cmd === 'status') status();
+else if (cmd === 'check') check();
 else { console.log(HELP); if (cmd !== 'help') process.exitCode = 1; }

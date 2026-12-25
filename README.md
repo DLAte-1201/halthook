@@ -60,15 +60,15 @@ npx github:DLAte-1201/halthook remove
 
 Your other hooks and settings stay. The dated copies of `settings.json` stay too, and your `config.json` if you made one.
 
-`npx github:DLAte-1201/halthook status` says whether the entries are in your settings. It does not run a hook. Inside a session, `/hooks` lists the hooks that are set.
+`npx github:DLAte-1201/halthook status` names every place it finds: all projects, the folder you are in, and the plugin. It also says when `config.json` is broken. It does not run a hook. Inside a session, `/hooks` lists the hooks that are set.
 
-Or install it as a plugin, inside Claude Code: `/plugin marketplace add DLAte-1201/halthook`, then `/plugin install halthook@halthook`. Use one way, not both. The plugin needs Node and git too. `status` and `remove` do not see it: use `claude plugin list` and `claude plugin uninstall halthook@halthook`.
+Or install it as a plugin, inside Claude Code: `/plugin marketplace add DLAte-1201/halthook`, then `/plugin install halthook@halthook`. Use one way, not both. The plugin needs Node and git too. `status` names it, `remove` does not take it out: use `claude plugin uninstall halthook@halthook`.
 
 ## What it stops, and what it does not
 
-**A plain `rm notes.txt` passes.** So does `rm notes/*`: without `-r`, `wipe` only protects `.env` and key files that git does not have. Also not stopped:
+**A plain `rm notes.txt` passes**, also with several names in one command: for files you name, `wipe` only protects `.env` and key files that git does not have. With a wildcard, `rm notes/*` is judged like `rm -r notes`. Also not stopped:
 
-- `find -name ... -exec rm`, and one file written or moved over another
+- `find -name ... -exec rm`, a list piped into `rm` or `Remove-Item` without `-r`, and one file written or moved over another
 - deletes made inside a script or program: `python clean.py`, `npm run clean`, `shutil.rmtree`
 - a folder with a build or cache name (`node_modules`, `dist`, `build`, `out`, `target`, `coverage`, `tmp`, `temp`, `venv` and more), even if you made the files in it by hand
 - commands that empty a database
@@ -83,7 +83,7 @@ What it does stop:
 
 | Hook | Blocks | Lets through |
 |---|---|---|
-| `wipe` | `rm -r`, `Remove-Item -Recurse` and `find -delete` on a folder with files git cannot give back, on your home folder, the project itself, `.git` or a path outside the project; `git reset --hard`, `git clean -f`, `git checkout -- .` and `git stash drop` when they would throw away work; `git push --force`; losing a `.env` that git does not have | a folder that is fully committed; build and cache folders; `git reset --hard` with nothing to lose; `--force-with-lease` |
+| `wipe` | `rm -r`, `Remove-Item -Recurse`, `find -delete` and wildcards such as `rm notes/*` on files git cannot give back; a recursive delete of your home folder, the project itself, `.git` or a path outside the project; `git reset --hard`, `git clean -f`, `git checkout -- .` and `git stash drop` when they would throw away work; `git push --force`; losing a `.env` that git does not have | a folder that is fully committed; build and cache folders; wildcards that only match compiled or temporary files (`*.o`, `*.pyc`, `*.tmp`); `git restore` and `git checkout --` on a file that is missing; `git reset --hard` with nothing to lose; `--force-with-lease` |
 | `secrets` | reading `.env`, private keys, `~/.aws/credentials` and similar with the Read tool, Grep or a shell command; `git add .env`; copying `.env` to a plain name | `.env.example`, `source .env`, `--env-file .env`, `test -f .env`, listing only the variable names |
 | `done` | ending a turn on "tests pass" when no command ran, or when code changed after the last run; "fixed" or "deployed" when no tool ran in the turn | the same words with a run or an edit behind them; "I have not tested it" |
 
@@ -106,13 +106,14 @@ npx github:DLAte-1201/halthook check "rm notes/a.txt"
 halthook wipe: "/work/app/src" holds 2 items (src/app.js, src/new.js) that git cannot restore. Commit or copy that first.
 ```
 
-It reads through `sudo`, `bash -c`, `&&` chains, `cd`, variables, `$(...)`, `xargs` and heredocs, and it leaves commit messages and quoted text alone. It is careful with `git restore` too: it refuses Claude that command on a file you just lost, so type it yourself.
+It reads through `sudo`, `bash -c`, `&&` chains, `cd`, variables, `$(...)`, `xargs` and heredocs, and it leaves commit messages and quoted text alone. Claude may run `git restore` on a file that was just deleted; on a file with edits it is refused.
 
 More limits:
 
 - It is pattern matching, not a sandbox. It stops mistakes, not an attacker. Keep your permission settings and your backups.
 - `done` reads English only. It checks that something ran, not that it succeeded.
-- If Node cannot start or a hook crashes or times out, the command runs. Claude Code shows a "hook failed" notice.
+- When a hook crashes, cannot read its input or gets no answer from git in 5 seconds, it says so in one line. The command then runs, unless it names a delete (`wipe`) or a secret file (`secrets`): those are refused. Refusing everything would leave Claude without any command until the fault is mended.
+- If Node cannot start or a hook runs into its time limit, the command runs. Claude Code shows a "hook failed" notice.
 - Tested on Windows 11 with Git Bash. macOS and Linux: not tested yet; reports are welcome.
 
 No network calls and no telemetry. The only program the hooks start is `git`, to ask what is saved.
@@ -158,7 +159,7 @@ Optional. Create `~/.claude/halthook/config.json`. The names below are examples:
 }
 ```
 
-`off` switches hooks off by name, for example `["done"]`; `rebuildable` adds folder names that may be deleted, `secretFiles` and `notSecret` add and excuse file names. A file that is not valid JSON is ignored without a message. The plugin install has no settings file.
+`off` switches hooks off by name, for example `["done"]`; `rebuildable` adds folder names that may be deleted, `secretFiles` and `notSecret` add and excuse file names. If the file is not valid JSON, a line says so at the end of each turn and with every refusal; until you correct it all three hooks are on, and of your settings only `secretFiles` still counts. The plugin install has no settings file.
 
 ## The paid kit
 
