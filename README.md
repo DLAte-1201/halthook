@@ -96,7 +96,9 @@ Remove it with `npx github:DLAte-1201/halthook remove`. Your other hooks and set
 
 This package blocks, and it stays free. The paid kit gives files back. In the replay above this package saved the files in four of the eleven cases. The paid kit, version 0.3.2, saved them in all eleven: five came back with `undo last`, six commands were refused. Of those six, two were only judged by the hook, two used a stand-in database, and one had a job list set. The numbers stand side by side in [`replay/RESULTS.md`](replay/RESULTS.md).
 
-[HaltHook Solo ($29, 1 person) and Team ($79, up to 5 people)](https://reseorch-ai.com/halthook/) is a separate kit: Python 3.10+, tested on Windows 11, its tests also pass on Linux, macOS not tested, 14-day money back guarantee. It adds:
+**Not on sale right now.** On 25 December 2026 we found that its undo does not bring back work staged with `git add` when `git reset --hard` or a similar git command removes it. We are making a new version.
+
+[HaltHook Solo (1 person) and Team (up to 5 people)](https://reseorch-ai.com/halthook/) is a separate kit: Python 3.10+, tested on Windows 11, its tests also pass on Linux, macOS not tested. It adds:
 
 - undo: `undo last` puts back the files a delete or overwrite took and git cannot give back; a delete too large to keep is refused
 - the source of a copy cannot be deleted until every file in the copy matches by SHA-256
