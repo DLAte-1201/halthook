@@ -174,7 +174,7 @@ It is for you if Claude Code deletes and edits in projects with files git does n
 What it adds:
 
 - undo for deletes and overwrites, up to 2 GB per command and 5 GB on each drive, for 14 days; a delete too large to keep is refused
-- the source of a copy cannot be deleted until every file in the copy matches by SHA-256
+- the source of a copy cannot be deleted until every file in the copy matches by SHA-256; a file that Claude changed in the copy with its own edit tools may differ
 - the usual commands that empty a database are refused, also behind `npm run`, `make`, in script files and in MCP calls
 - when a check crashes or hangs, the call is refused (Claude Code 2.1.295 or newer)
 
