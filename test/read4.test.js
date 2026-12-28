@@ -37,6 +37,8 @@ cases('PowerShell',true,[
   'cmd /c del /q tree\\*.*', "cmd /c 'del /s /q tree\\LOUD.TXT'",
   "cmd /c 'del /s /q tree\\x[1]'", 'cmd /c "echo hi 2> .env"'
 ]);
+cases('PowerShell',true,["cmd /c 'if exist tree rd /s /q tree'","cmd /c 'if not exist gone.txt rd /s /q tree'","cmd /c 'if /i \"a\"==\"A\" rd /s /q tree'","cmd /c 'if 1 equ 1 rd /s /q tree'","cmd /c 'if errorlevel 1 rd /s /q tree'","cmd /c '@rd /s /q tree'","cmd /c '@if exist tree @rd /s /q tree'"]);
+cases('PowerShell',false,["cmd /c 'if exist tree echo rd'","cmd /c '@echo rd /s /q tree'"]);
 cases('PowerShell',false,["cmd /c 'del /s /q tree\\missing.txt'", "Clear-Content -LiteralPath 'Sam''s [1]/.env' -WhatIf"]);
 if (process.platform!=='win32') {
   put('build\\draft/note.txt');
