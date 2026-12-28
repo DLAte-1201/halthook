@@ -16,6 +16,8 @@ After release, update the plugin or repeat the original CLI install in the same 
 - Allow staging and unstaging after further edits. Check for missing working files and Git commands that discard both copies.
 - Use the final reset mode and count repeated force flags during a Git clean preview.
 - Check more shell targets, including simple loops, brace alternatives, repeated find actions, xargs placeholders and cmd.exe deletes, also behind `if` or `@`. Recognize append redirects, PowerShell filters and search patterns.
+- Check wildcard and `find` deletes when the working folder itself has brackets in its name, such as `app/posts/[id]`. Earlier versions let them pass.
+- Allow searches for the text `.env` with `git grep`, `git log -S`, `find -exec grep` and more `rg` options.
 - Check additional named secret reads and copy destinations. Preserve outer redirects and assignments around shell scripts.
 - Stop CLI changes when settings have an unexpected structure. Accept `--powershell` on either side of the command in `check`.
 - README: when `/rewind` and `git restore` cannot help, what a `--project` install needs, and what still passes.
