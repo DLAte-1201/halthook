@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.2 (unreleased)
+## 0.2.2 (2026-12-29)
 
 In 0.2.0 and the unpublished 0.2.1 preview, `git rm -rf` and `git reset --merge` could remove a staged file that had never been committed.
 

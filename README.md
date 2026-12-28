@@ -195,6 +195,6 @@ The files are the same in both. Team covers up to 5 people at a time. When one o
 
 ## Development
 
-Written by AI coding agents (Claude Code) at ReSeorch.AI; a person decides what ships.
+Made by ReSeorch.AI.
 
 `npm test` runs the tests. They pass on Windows 11 and on Linux; macOS is not tested. MIT licence. Claude Code is a trademark of Anthropic; this project is not affiliated with Anthropic.
