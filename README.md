@@ -166,6 +166,8 @@ Optional. Create `~/.claude/halthook/config.json` for a user install or `.claude
 
 ## The paid kit
 
+**Not on sale right now.** Version 0.3.5 is in its last check.
+
 It cannot bring back what you lost before you installed it. It is for the next time.
 
 This package refuses a command. The paid kit keeps the files first, so that one command, `python halthook.py undo last`, puts them back. That includes what passes here: a plain `rm` of one file, a file that was overwritten, and the files that `npm run clean` deletes.
@@ -183,7 +185,7 @@ In the replay above this package saved the files in four of the eleven cases. Th
 
 It needs Python 3.10+. Tested on Windows 11; its tests also pass on Linux; macOS is not tested. It does not guard `.env` or forced pushes; this package does. They run side by side.
 
-**Price**
+**Price when it is on sale**
 
 - One person: HaltHook Solo, $29.
 - Two people: one Solo licence each, $58 together. That is less than Team. Gumroad sells one licence per purchase, so each of you buys one.
