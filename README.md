@@ -111,6 +111,6 @@ The paid kit does not guard `.env` or forced pushes; this package does. They run
 
 ## Development
 
-Written by AI coding agents (Claude Code) at ReSeorch.AI; a person decides what ships.
+Made by ReSeorch.AI.
 
 `npm test` runs the tests. MIT licence. Claude Code is a trademark of Anthropic; this project is not affiliated with Anthropic.
