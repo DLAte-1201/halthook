@@ -69,7 +69,7 @@ Or install it as a plugin, inside Claude Code: `/plugin marketplace add DLAte-12
 
 ## What it stops, and what it does not
 
-**A plain `rm notes.txt` passes.** For named files, `wipe` checks common deletes and overwrites of untracked secrets such as `.env`. For `rm notes/*` and `find notes -name "*.txt" -delete` it checks the matching files. For `rm -r notes` it checks the folder.
+**A plain `rm notes.txt` passes.** For named files, `wipe` checks common deletes and overwrites of untracked secrets such as `.env`. For `rm notes/*` and `find notes -name "*.txt" -delete` it checks the matching files, but not when the folder name has square brackets and stands without quotes (see Limits). For `rm -r notes` it checks the folder.
 
 These pass too: a list of files piped into `rm` or `Remove-Item`, one file copied, moved or written over another, `npm run clean`, and deletes inside a script.
 
@@ -114,6 +114,7 @@ Limits
 
 - Checks use the current disk and Git index. Earlier commands, nested repositories, custom Git settings and untracked files in the way of a checkout can change the outcome. Abort and skip can lose unstaged conflict edits.
 - Scripts, aliases, computed paths, complex loops, advanced globs and indirect input can escape detection. For unclear recursive targets the hook checks for work in the directory it can identify. It can miss paths outside that directory or refuse an unrelated match there.
+- **Known and open in 0.2.2: folder names with square brackets, such as `app/[id]`.** These deletes pass without a warning: `find app/[id] -delete` without quotes, `find $PWD -delete` inside such a folder, and in PowerShell `Remove-Item -Recurse` with `-LP`, with `-PSPath`, with `-LiteralPath` and a variable, or with a backtick before the bracket.
 - Filtered `find` scans skip `.git` contents. Complex expressions, links and large or unreadable trees can give incomplete results. System temporary paths outside the project can pass.
 - Directory searches, broad adds, nonrecursive input lists, ordinary overwrites and database changes can pass. Keep backups and permission checks.
 - `done` looks for English claims and evidence of a run. It cannot establish success. If a check fails, recognizable destructive commands or secret names may still be refused. A timeout or startup failure can leave a call unchecked.
