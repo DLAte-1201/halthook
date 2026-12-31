@@ -11,10 +11,12 @@ const HELP = `halthook ${VERSION}: three Claude Code hooks that block
   npx github:DLAte-1201/halthook install            add the hooks for every project (~/.claude)
   npx github:DLAte-1201/halthook install --project  add them to this folder only (.claude)
   npx github:DLAte-1201/halthook status             show every place it is installed: all projects, this folder, plugin
-  npx github:DLAte-1201/halthook check "<command>"  ask the hooks about a command; it is not run
+  npx github:DLAte-1201/halthook check "<command>"  preview default wipe and secrets rules without running the command
   npx github:DLAte-1201/halthook remove             take the hooks out (add --project if you used it)
 
-  --dry-run  show the change, write nothing
+  --powershell  preview a PowerShell command instead of Bash
+  --dry-run     preview an install or removal without writing files
+  check ignores config.json. Read BLOCKED or allowed. Both exit 0.
 `;
 
 const args = process.argv.slice(2);
@@ -59,7 +61,6 @@ function save(s) {
     fs.copyFileSync(settingsFile, bak);
     console.log('backup:   ' + bak);
   }
-  // Stage beside the real file so replacement is atomic even for a linked settings file.
   const target = fs.existsSync(settingsFile) ? fs.realpathSync(settingsFile) : settingsFile;
   const mode = fs.existsSync(target) ? fs.statSync(target).mode & 0o777 : 0o600;
   const temp = target + '.tmp-' + process.pid;
@@ -94,18 +95,27 @@ function strip(s) {
   if (s.hooks && !Object.keys(s.hooks).length) delete s.hooks;
   return n;
 }
-const count = (s, to) => Object.values(s.hooks || {}).reduce((n, a) => n + a.reduce((m, e) => m + (e.hooks || []).filter((h) => mine(h, to)).length, 0), 0);
+
+function registrations(to) {
+  const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks', 'hooks.json'), 'utf8')).hooks;
+  for (const groups of Object.values(want)) {
+    for (const h of groups.flatMap(group => group.hooks)) {
+      h.args = h.args.map(a => a.replace('${CLAUDE_PLUGIN_ROOT}', () => slash(to)));
+    }
+  }
+  return want;
+}
 
 function install() {
   const s = load();
   const before = JSON.stringify(s);
   strip(s);
   s.hooks = s.hooks || {};
-  const want = JSON.parse(fs.readFileSync(path.join(ROOT, 'hooks', 'hooks.json'), 'utf8')).hooks;
+  const want = registrations(dest);
   const node = nodeOnPath() ? 'node' : slash(process.execPath);
   for (const ev of Object.keys(want)) {
     for (const e of want[ev]) {
-      for (const h of e.hooks) { h.command = node; h.args = h.args.map((a) => a.replace('${CLAUDE_PLUGIN_ROOT}', slash(dest))); }
+      for (const h of e.hooks) h.command = node;
       (s.hooks[ev] = s.hooks[ev] || []).push(e);
     }
   }
@@ -121,10 +131,30 @@ function remove() {
   if (flag('--dry-run')) { console.log('would remove ' + n + ' entries from ' + settingsFile); return; }
   if (n) save(s);
   for (const d of ['lib', 'hooks']) fs.rmSync(path.join(dest, d), { recursive: true, force: true });
-  try { fs.rmdirSync(dest); } catch (e) { /* your config.json stays */ }
+  try { fs.rmdirSync(dest); } catch {}
   console.log('removed ' + n + ' entries from ' + settingsFile);
 }
-// Every way it can be installed: for all projects, for this folder, as a plugin.
+function inspect(s, to) {
+  const list = hooks => Object.entries(hooks).flatMap(([event, groups]) =>
+    groups.flatMap(({ matcher, hooks = [] }) => hooks.map(hook => ({ event, matcher, hook }))));
+  const entries = list(s.hooks || {}).filter(e => mine(e.hook, to));
+  if (!entries.length && !['hooks', 'lib'].some(d => fs.existsSync(path.join(to, d)))) return null;
+  const expected = list(registrations(to));
+  const found = expected.filter(want => entries.some(({ event, matcher, hook }) =>
+    event === want.event && matcher === want.matcher && hook.type === 'command' &&
+    typeof hook.command === 'string' && hook.command.trim() &&
+    hook.args.length === 1 && slash(hook.args[0]) === want.hook.args[0]));
+  const files = expected.map(e => 'hooks/' + path.basename(e.hook.args[0]));
+  for (const file of fs.readdirSync(path.join(ROOT, 'lib'))) {
+    if (file.endsWith('.js')) files.push('lib/' + file);
+  }
+  const missing = files.filter(file => {
+    try { return !fs.statSync(path.join(to, file)).isFile(); } catch { return true; }
+  });
+  const complete = !missing.length && found.length === expected.length && entries.length === expected.length;
+  return { complete, count: found.length, total: expected.length, missing };
+}
+
 function status() {
   const read = (f) => {
     try { return JSON.parse(readText(f) || '{}'); } catch (e) {
@@ -134,7 +164,7 @@ function status() {
   };
   const user = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), here = path.join(process.cwd(), '.claude');
   const places = path.resolve(user) === path.resolve(here) ? [[user, 'every project']] : [[user, 'every project'], [here, 'this project only']];
-  let ways = 0, disabled = false, disabledAt;
+  let ways = 0, disabled = false, incomplete = false, disabledAt;
   const enabled = {};
   for (const [dir, scope] of places) {
     const f = path.join(dir, 'settings.json'), to = path.join(dir, 'halthook'), s = read(f);
@@ -144,12 +174,14 @@ function status() {
       continue;
     }
     if (s.disableAllHooks === true) disabledAt = f;
-    const n = count(s, to), files = fs.existsSync(path.join(to, 'hooks', 'wipe.js'));
     Object.assign(enabled, s.enabledPlugins);
-    if (!n && !files) continue;
-    ways++;
+    const result = inspect(s, to);
+    if (!result) continue;
+    if (result.complete) ways++;
+    else { incomplete = true; process.exitCode = 1; }
     const again = 'incomplete, run install' + (dir === here ? ' --project' : '') + ' again';
-    console.log((n === 3 && files ? 'installed' : again) + ': ' + n + ' of 3 entries in ' + f + ' (' + scope + ')');
+    console.log((result.complete ? 'installed' : again) + ': ' + result.count + ' of ' + result.total + ' entries in ' + f + ' (' + scope + ')');
+    if (result.missing.length) console.log('missing: ' + result.missing.join(', '));
     const note = fs.existsSync(path.join(to, 'config.json')) && require('../lib/main').config(path.join(to, 'config.json')).note;
     if (note) console.log(note);
   }
@@ -164,7 +196,7 @@ function status() {
     if (on) ways++; else disabled = true;
     console.log((on ? 'installed' : 'switched off') + ': plugin ' + id + ' ' + mineHere.map((p) => p.version + ' (' + (p.scope === 'user' ? 'every project' : 'this project only') + ')').join(', '));
   }
-  if (!ways && !disabled) console.log('not installed: nothing in ' + user + ' or ' + here);
+  if (!ways && !disabled && !incomplete) console.log('not installed: nothing in ' + user + ' or ' + here);
   if (ways && disabledAt) {
     console.log('switched off: disableAllHooks in ' + disabledAt);
     process.exitCode = 1;

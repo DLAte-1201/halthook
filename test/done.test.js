@@ -28,3 +28,12 @@ test('lets a backed claim through', () => {
 test('lets honest and unrelated text through', () => {
   for (const s of ['I have not tested it.', "I couldn't run the tests.", 'The tests should pass now.', 'Once the tests pass, merge it.', 'Do the tests pass?', 'You can run `npm test`.', 'I fixed this earlier in the session.', 'No tests pass yet.', 'After the tests pass, merge it.', 'Here is how the cache works.', 'The function returns a list.', 'I need to know which file you mean.', 'The user said "all tests pass".', '```\nall tests pass\n```']) assert.strictEqual(says(s), null, s);
 });
+
+test('running out of time or into a problem is not a test run', () => {
+  for (const text of ['I ran out of time.', 'We ran into a problem.', "I've run out of ideas."]) {
+    assert.strictEqual(says(text), null, text);
+  }
+  for (const text of ['I ran the tests.', 'We ran into a problem, but the tests passed.', 'I ran npm test.']) {
+    assert.match(says(text), /no command ran/, text);
+  }
+});

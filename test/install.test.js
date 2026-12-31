@@ -150,3 +150,72 @@ test('check accepts --powershell on either side of the command',t=>{
   for (const args of [['--powershell',command],[command,'--powershell']])
     assert.match(b.run('check',...args).stdout,/BLOCKED/);
 });
+
+for (const file of ['hooks/wipe.js', 'hooks/secrets.js', 'hooks/done.js', 'lib/main.js']) {
+  test('status reports a missing ' + file + ' and reinstall repairs it', t => {
+    const b = box(t);
+    assert.equal(b.run('install', '--project').status, 0);
+    fs.unlinkSync(path.join(b.d, '.claude', 'halthook', file));
+    const broken = b.run('status');
+    assert.match(broken.stdout, /incomplete, run install --project again/);
+    assert.ok(broken.stdout.includes(file), broken.stdout);
+    assert.equal(broken.status, 1);
+    assert.equal(b.run('install', '--project').status, 0);
+    const repaired = b.run('status');
+    assert.match(repaired.stdout, /^installed: 3 of 3/);
+    assert.equal(repaired.status, 0);
+  });
+}
+
+test('three entries with the wrong Stop hook do not make a complete install', t => {
+  const b = box(t);
+  assert.equal(b.run('install').status, 0);
+  const s = b.read();
+  s.hooks.Stop[0].hooks[0] = s.hooks.PreToolUse[0].hooks[0];
+  fs.writeFileSync(b.st, JSON.stringify(s));
+  const broken = b.run('status');
+  assert.match(broken.stdout, /incomplete, run install again: 2 of 3/);
+  assert.equal(broken.status, 1);
+  assert.equal(b.run('install').status, 0);
+  assert.match(b.run('status').stdout, /^installed: 3 of 3/);
+});
+
+test('the preview describes default rules even when an installed hook is off', t => {
+  const b = box(t);
+  assert.equal(b.run('install').status, 0);
+  fs.writeFileSync(path.join(b.cfg, 'halthook', 'config.json'), '{"off":["secrets"]}');
+  const preview = b.run('check', 'cat .env');
+  assert.equal(preview.status, 0);
+  assert.match(preview.stdout, /^BLOCKED  halthook secrets: .*\.env.*name/i);
+  assert.doesNotMatch(preview.stdout, /holds secrets/);
+  assert.match(b.run('--help').stdout, /check .*default/i);
+  assert.equal(fs.existsSync(path.join(b.d, '.env')), false);
+});
+
+test('project paths with $& survive registration, status and removal', t => {
+  const b = box(t);
+  const cwd = path.join(b.d, 'Lee $& Co [draft]');
+  fs.mkdirSync(cwd);
+  const run = (...a) => spawnSync(process.execPath, [BIN, ...a], {
+    cwd, encoding: 'utf8', env: { ...process.env, CLAUDE_CONFIG_DIR: b.cfg }, windowsHide: true
+  });
+  assert.equal(run('install', '--project').status, 0);
+  const settings = path.join(cwd, '.claude', 'settings.json');
+  const hooks = all(JSON.parse(fs.readFileSync(settings, 'utf8')));
+  assert.equal(hooks.length, 3);
+  for (const hook of hooks) assert.ok(fs.existsSync(hook.args[0]), hook.args[0]);
+  assert.match(run('status').stdout, /^installed: 3 of 3/);
+  assert.match(run('remove', '--project').stdout, /removed 3 entries/);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(settings, 'utf8')), {});
+});
+
+test('status cannot count a script with no executable', t => {
+  const b = box(t);
+  assert.equal(b.run('install').status, 0);
+  const s = b.read();
+  delete s.hooks.Stop[0].hooks[0].command;
+  fs.writeFileSync(b.st, JSON.stringify(s));
+  const result = b.run('status');
+  assert.match(result.stdout, /incomplete, run install again: 2 of 3/);
+  assert.equal(result.status, 1);
+});

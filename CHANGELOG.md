@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.3 (2027-01-01)
+
+- `status` checks the installed files and their registrations. It exits 1 when an install is incomplete.
+- `install` keeps project paths that contain `$&` as they are.
+- `done` no longer reads "I ran out of time" as a claim that something was run.
+- The `secrets` message says that a file name matched and that the hook did not read the file.
+- New pages for [wipe](docs/wipe.md), [secrets](docs/secrets.md), [done](docs/done.md) and [settings](docs/settings.md).
+
 ## 0.2.2 (2026-12-29)
 
 In 0.2.0 and the unpublished 0.2.1 preview, `git rm -rf` and `git reset --merge` could remove a staged file that had never been committed.
@@ -17,7 +25,7 @@ After release, update the plugin or repeat the original CLI install in the same 
 - Use the final reset mode and count repeated force flags during a Git clean preview.
 - Check more shell targets, including simple loops, brace alternatives, repeated find actions, xargs placeholders and cmd.exe deletes, also behind `if` or `@`. Recognize append redirects, PowerShell filters and search patterns.
 - Fault mended: when Claude worked inside a folder with brackets in its name, such as `app/posts/[id]` in Next.js, `rm *`, `find . -delete` and `Remove-Item` could delete files git did not have, without a warning. All earlier versions have this fault.
-- Known and still open: when the bracket folder is named in the command, `find app/[id] -delete` without quotes and some PowerShell spellings of the path still pass without a warning. The README lists them under Limits.
+- Known and still open: when the bracket folder is named in the command, `find app/[id] -delete` without quotes and some PowerShell spellings of the path still pass without a warning. See [Known path gaps](docs/wipe.md#known-path-gaps).
 - Check additional named secret reads and copy destinations. Preserve outer redirects and assignments around shell scripts.
 - Stop CLI changes when settings have an unexpected structure. Accept `--powershell` on either side of the command in `check`.
 - README: when `/rewind` and `git restore` cannot help, what a `--project` install needs, and what still passes.

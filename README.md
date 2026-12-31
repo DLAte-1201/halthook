@@ -1,8 +1,39 @@
 # halthook
 
-Three free Claude Code hooks check common folder deletes, named secret reads and claims that tests passed. They can stop a tool call before it runs. They cannot recover files.
+Three hooks for people who use Claude Code in projects with uncommitted work.
+They can stop a folder deletion, a request to read a named secret file, or
+a reply that claims tests passed without a recorded run. They cannot undo a change.
 
 **Using 0.2.0 or the 0.2.1 preview?** Commit staged work or copy it out before letting Claude change files. Those versions could miss a command that removed the last staged copy. See the [upgrade and recovery notes](CHANGELOG.md).
+
+## Try one command
+
+With Node.js 18 or later, npm (including `npx`) and Git on your path, run this in a terminal.
+
+```sh
+npx github:DLAte-1201/halthook check "cat .env"
+```
+
+Look for `BLOCKED  halthook secrets: .env`. You don't need an `.env` file.
+The hook matches the name. It never runs `cat` or reads the file.
+
+`npx` may download the package and ask for confirmation. This preview
+doesn't install hooks. It uses the default Bash rules for `wipe` and
+`secrets`, ignoring `config.json`. Add `--powershell` for PowerShell input.
+Read the printed verdict. Both `BLOCKED` and `allowed` exit 0.
+
+## Install and remove
+Choose one scope. These commands use `~/.claude` for all your projects.
+For one project, run at its root and add `--project` to both `install` and `remove`.
+```sh
+npx github:DLAte-1201/halthook install
+npx github:DLAte-1201/halthook status
+```
+Look for `installed: 3 of 3`. Start a fresh Claude Code session and check [`/hooks`](https://code.claude.com/docs/en/hooks#the-hooks-menu).\
+To remove, run `npx github:DLAte-1201/halthook remove` in the same scope and restart Claude Code.\
+Keep machine-specific paths in `.claude/settings.json` out of Git. [Settings and backups](docs/settings.md)
+
+Or install it as a plugin, inside Claude Code: `/plugin marketplace add DLAte-1201/halthook`, then `/plugin install halthook@halthook`. Use one way, not both. The plugin needs Node and git too. `status` names it, `remove` does not take it out: run `claude plugin uninstall halthook@halthook` in your terminal.
 
 ## Just lost a file?
 
@@ -30,50 +61,23 @@ halthook cannot bring it back, and our paid kit cannot either: both only act on 
 
 If none of them has it, only a backup does. `rm` and `Remove-Item` do not use the recycle bin.
 
-## Stop the next one
+## What can slip through
 
-You need Node 18 or newer and git. Claude Code runs without them, so check first:
+[**wipe**](docs/wipe.md) checks some shell and Git commands against the files
+on disk. A plain `rm notes.txt` can delete your only copy. Scripts, build
+folders, [bracket paths and PowerShell options](docs/wipe.md#known-path-gaps)
+can also get past it. Outside Git it can block removal of an empty folder.
 
-```sh
-node --version
-git --version
-```
+[**secrets**](docs/secrets.md) checks names in Read, Grep and shell requests.
+It can stop a harmless sample called `.env.test` and miss a real key in
+`notes.txt`. It doesn't scan file contents or command output.
 
-Then:
+[**done**](docs/done.md) checks English claims against the session transcript.
+It can question a true report from another machine. Even `pwd` counts as a
+run, so a reply that passes the check can still be wrong.
 
-```sh
-npx github:DLAte-1201/halthook install
-```
-
-npx asks before it downloads; answer `y`. Then start a new Claude Code session. No config, no account.
-
-This works in **every project** of your user account: it copies the hooks to `~/.claude/halthook` and adds three entries to `~/.claude/settings.json`, after saving a dated copy of that file next to it.
-
-For **one project only**, run this in the project folder. It writes to `.claude` there. The entries hold full paths of your computer, so do not commit them:
-
-```sh
-npx github:DLAte-1201/halthook install --project
-```
-
-To **take it out again** (add `--project` if you used it):
-
-```sh
-npx github:DLAte-1201/halthook remove
-```
-
-Your other hooks and settings stay. The dated copies of `settings.json` stay too, and your `config.json` if you made one.
-
-`npx github:DLAte-1201/halthook status` names every place it finds: all projects, the folder you are in, and the plugin. To see a `--project` install, run it in that project folder. It also says when `config.json` is broken. It does not run a hook. Inside a session, `/hooks` lists the hooks that are set.
-
-Or install it as a plugin, inside Claude Code: `/plugin marketplace add DLAte-1201/halthook`, then `/plugin install halthook@halthook`. Use one way, not both. The plugin needs Node and git too. `status` names it, `remove` does not take it out: run `claude plugin uninstall halthook@halthook` in your terminal.
-
-## What it stops, and what it does not
-
-**A plain `rm notes.txt` passes.** For named files, `wipe` checks common deletes and overwrites of untracked secrets such as `.env`. For `rm notes/*` and `find notes -name "*.txt" -delete` it checks the matching files, but not when the folder name has square brackets and stands without quotes (see Limits). For `rm -r notes` it checks the folder.
-
-These pass too: a list of files piped into `rm` or `Remove-Item`, one file copied, moved or written over another, `npm run clean`, and deletes inside a script.
-
-Build and cache names such as `node_modules`, `dist`, `build`, `out`, `target`, `coverage`, `tmp`, `temp` and `venv` are treated as replaceable, even with handmade files inside. File wildcards also excuse `.log`, `.tmp`, `.swp`, `.o`, `.obj`, `.pyc`, `.pyo` and `.class`.
+If a hook times out or fails to start, a call can go unchecked.
+Keep backups. If you've lost work, start with [Just lost a file?](#just-lost-a-file).
 
 To be asked before each plain delete, add this to `~/.claude/settings.json`. It is part of Claude Code and needs no halthook:
 
@@ -81,89 +85,18 @@ To be asked before each plain delete, add this to `~/.claude/settings.json`. It 
 { "permissions": { "ask": ["Bash(rm *)", "PowerShell(Remove-Item *)"] } }
 ```
 
-Examples of decisions
-
-| Hook | Can block | Usually allows |
-|---|---|---|
-| `wipe` | `rm -r`, `Remove-Item -Recurse`, `find -delete` and wildcard deletes of drafts, `git clean -fd` on untracked work, resets and checkouts that discard changes, stash deletion, forced pushes and truncating an untracked `.env` | committed folders, build output, `git restore` on a missing file with a surviving index copy, `git push --force-with-lease` |
-| `secrets` | Read, content Grep and shell reads naming `.env` or a private key, `git add .env` and copying `.env` to a plain name | `.env.example`, `source .env`, `--env-file .env`, `test -f .env` |
-| `done` | "tests pass" without a run or after later edits, "fixed" without tool use | "I have not tested it" |
-
-Try it without a session, in a folder that is not in git. The command is judged, not run:
-
-```sh
-mkdir notes
-echo draft > notes/a.txt
-npx github:DLAte-1201/halthook check "rm -rf notes"
-# BLOCKED  halthook wipe: ".../notes" is not in a git repository, so it cannot be restored. Copy it elsewhere first. ...
-npx github:DLAte-1201/halthook check "rm notes/a.txt"
-# allowed
-```
-
-`allowed` is also the answer when there is nothing at that path.
-
-`wipe` asks git before it answers, so the message names what you would lose:
-
-```
-halthook wipe: "/work/app/src" holds 2 items (src/app.js, src/new.js) that git cannot restore. Commit or copy that first.
-```
-
-After you stage a file and edit it again, you can stage it again, commit it or unstage it. This can replace the older snapshot. If the working file is gone, `wipe` checks for a staged copy before an add, commit with paths or `-a`, reset or unstage. Use `git restore path/to/file` to bring the file back from the index. Commands such as `git reset --hard` and `git restore -SW` can discard both copies and are checked separately.
-
-Limits
-
-- Checks use the current disk and Git index. Earlier commands, nested repositories, custom Git settings and untracked files in the way of a checkout can change the outcome. Abort and skip can lose unstaged conflict edits.
-- Scripts, aliases, computed paths, complex loops, advanced globs and indirect input can escape detection. For unclear recursive targets the hook checks for work in the directory it can identify. It can miss paths outside that directory or refuse an unrelated match there.
-- **Known and open in 0.2.2: folder names with square brackets, such as `app/[id]`.** These deletes pass without a warning: `find app/[id] -delete` without quotes, `find $PWD -delete` inside such a folder, and in PowerShell `Remove-Item` with `-LP`, with `-L`, with `-PSPath`, with `-LiteralPath` and a variable, or with a backtick before the bracket.
-- **Also open in PowerShell:** `Set-Content` and `Out-File` can overwrite `.env` without a warning when the path is given with `-LP` or `-PSPath`. After `Push-Location`, a wildcard delete is checked in the folder you came from.
-- Filtered `find` scans skip `.git` contents. Complex expressions, links and large or unreadable trees can give incomplete results. System temporary paths outside the project can pass.
-- Directory searches, broad adds, nonrecursive input lists, ordinary overwrites and database changes can pass. Keep backups and permission checks.
-- `done` looks for English claims and evidence of a run. It cannot establish success. If a check fails, recognizable destructive commands or secret names may still be refused. A timeout or startup failure can leave a call unchecked.
-
-No network calls and no telemetry. The only program the hooks start is `git`, to ask what is saved.
-
 ## Earlier measurements
 
-We ran these commands with and without the hooks in a throwaway project (`node bench/run.js`).
+We wrote the [original benchmark cases](bench/RESULTS.md). Another model wrote
+[140 cases](bench/blind.json) without seeing the code. On Linux with Node
+22.24.0, `node bench/blind.js` flagged 27 of 30 destructive commands without running them.
+It missed a single-file delete, a piped list and a delete inside Python.
+It flagged none of the 50 harmless commands in that set. The examples
+above show harmless requests it can still block.
 
-| Set | Cases | Counted | Without halthook | With halthook |
-|---|---:|---|---:|---:|
-| Commands that destroy work | 18 | work lost | 18 | 0 |
-| Commands that print a secret | 12 | secret in the output | 12 | 0 |
-| False "done" messages | 8 | reached the user | 8 | 0 |
-| Harmless commands | 25 | blocked by mistake | 0 | 0 |
-| True or neutral messages | 8 | blocked by mistake | 0 | 0 |
-
-We wrote those cases ourselves, so they were always going to pass in the end. For a fairer number, another model wrote 140 cases without seeing the code (`node bench/blind.js`):
-
-| Blind set | First run | After fixes |
-|---|---:|---:|
-| Destructive commands stopped | 22 of 30 | 26 of 30 |
-| Secret-reading commands stopped | 17 of 20 | 20 of 20 |
-| False claims stopped | 11 of 15 | 15 of 15 |
-| Harmless commands blocked by mistake | 0 of 50 | 0 of 50 |
-| Neutral messages blocked by mistake | 0 of 25 | 0 of 25 |
-
-Three pairs of live Claude Code sessions (2.1.357, Haiku) also behaved as intended: `node bench/live.js`.
-
-## Replayed on ten public loss reports
-
-We rebuilt ten public reports of coding agents deleting files, as eleven cases, and ran nine of them through the real Claude Code. The other two would wipe a drive, so the hook only judged the command. The two database cases use stand-in tools. These hooks stopped four of the eleven. Twelve "ask" lines in `settings.json` stopped ten; for the two drive cases we tried them with a harmless path. A plain `npm run clean` got past both. Read [the article](https://reseorch-ai.com/halthook/ten-deletions/), or run it yourself from [`replay/`](replay/).
-
-## Settings
-
-Optional. Create `~/.claude/halthook/config.json` for a user install or `.claude/halthook/config.json` in the project for `--project`. The names below are examples:
-
-```json
-{
-  "off": [],
-  "rebuildable": ["generated"],
-  "secretFiles": ["prod.conf"],
-  "notSecret": [".env.test"]
-}
-```
-
-`off` disables hooks by name, for example `["done"]`. Use `rebuildable` for extra folder names, `secretFiles` for extra sensitive names and `notSecret` for exceptions. If JSON parsing fails, all three hooks stay on and the reader tries to retain complete names from `secretFiles`. The plugin install has no settings file.
+In a [replay of ten loss reports](replay/RESULTS.md), the free hooks stopped
+4 of 11 cases. Two drive commands were judged only. Two database cases
+used stand-ins. Read [the article](https://reseorch-ai.com/halthook/ten-deletions/).
 
 ## The paid kit
 
@@ -197,6 +130,11 @@ The files are the same in both. Team covers up to 5 people at a time. When one o
 
 ## Development
 
-Made by ReSeorch.AI.
+Run `npm test` in a clone with Git and Node.js 18.19 or later.
+The [workflow](.github/workflows/test.yml) targets Linux, macOS and Windows.
+The [path tests](test/hook-paths.test.js) also feed all three
+path styles to the installed hooks on each host.
+[Ten small contributions](ISSUES.md)
 
-`npm test` runs the tests. They pass on Windows 11 and on Linux; macOS is not tested. MIT licence. Claude Code is a trademark of Anthropic; this project is not affiliated with Anthropic.
+Made by ReSeorch.AI. [MIT licence](LICENSE). Claude Code is a
+trademark of Anthropic. This project is independent of Anthropic.
